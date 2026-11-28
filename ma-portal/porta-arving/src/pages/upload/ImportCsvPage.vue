@@ -46,7 +46,7 @@
 
           <q-card-section>
             <div class="text-body2 q-mb-sm">
-              <strong>Файл должен содержать массив объектов со следующими полями:</strong>
+              <strong>Файл должен содержать записи CSV со следующими полями:</strong>
             </div>
 
             <div class="bg-grey-1 q-pa-md app-code-block">
@@ -63,7 +63,7 @@
 
             <div class="text-body2 q-mt-md">
               <strong>Требования к полям:</strong>
-              <ul class="q-mt-sm" style="margin-left: 20px">
+              <ul class="q-mt-sm q-ml-md">
                 <li>Поле <code>Дата операции</code> - дата должна быть формата ДД.ММ.ГГГГ</li>
                 <li>Сумма расхода/дохода заполняется в зависимости от вида операции</li>
                 <li>Поле <code>Название операции</code> - заполняется в свободной форме (обязательное)</li>
@@ -78,10 +78,10 @@
             </div>
 
             <!-- Дополнительный пример для CSV -->
-            <div class="bg-grey-1 q-pa-md q-mt-md" style="border-radius: 8px">
+            <div class="bg-grey-1 q-pa-md q-mt-md rounded-borders">
               <div class="text-caption">
                 <strong>Пример CSV:</strong><br>
-                29.03.2026|34400||Оплата жилья|Оставшиеся сумма|Отпуск|нижний.новгород.отпуск.2026<br>
+                29.03.2026|34400||Оплата жилья|Оставшаяся сумма|Отпуск|нижний.новгород.отпуск.2026<br>
                 30.03.2026||1200|Выигрыш в конкурсе||Развлечения|нижний.новгород.отпуск.2026
               </div>
             </div>
@@ -105,7 +105,7 @@
         <q-card class="q-mb-md">
           <q-card-section>
             <div class="text-subtitle1">Предварительный просмотр данных</div>
-            <div class="text-caption text-grey-6">
+            <div class="text-caption text-app-muted q-mt-xs">
               Найдено записей: {{ getLengthRecords(storeImport.getModel) }}
             </div>
           </q-card-section>

@@ -1,19 +1,19 @@
 <template>
   <q-page>
     <div class="q-pa-md">
-      <div class="row q-gutter-md">
+      <div class="row q-col-gutter-md">
         <div class="col-md-3 col-12">
           <q-card flat bordered>
             <q-card-section class="q-pb-xs">
               <div class="text-overline">Фильтр</div>
             </q-card-section>
             <q-card-section class="q-pt-none">
-              <div class="column q-gutter-sm">
+              <div class="column q-gutter-y-md">
                 <date-field v-model:date-variable="filterStartDate"
-                            field-name="дата начала"
+                            field-name="Дата начала"
                             can-change/>
                 <date-field v-model:date-variable="filterEndDate"
-                            field-name="дата окончания"
+                            field-name="Дата окончания"
                             can-change/>
                 <q-input v-model="filterName" outlined label="Описание" clearable/>
                 <q-btn color="primary" label="Найти" @click="findTicketsMethod"/>
@@ -48,29 +48,31 @@
                     v-for="(itemDay, indexDay) in storeTicket.getTicketsOfDayList.days"
                     :key="indexDay"
                     :subtitle="toViewDate(itemDay.dayDate)"
-                    :title="formatSum(itemDay.sumOfDay)"
+                    :title="'Сумма за день: ' + formatSum(itemDay.sumOfDay)"
                   >
                     <div
                       v-for="(itemTicket, indexTicket) in itemDay.tickets"
                       :key="indexTicket"
                       class="q-mb-md"
                     >
-                      <q-card flat bordered class="bg-grey-1">
-                        <q-card-section class="q-py-sm">
-                          <div class="row items-center q-gutter-x-sm">
-                            <q-icon
-                              :name="itemTicket.ticketDirection === 'INCOME' ? 'arrow_circle_up' : 'arrow_circle_down'"
-                              :color="itemTicket.ticketDirection === 'INCOME' ? 'positive' : 'negative'"
-                              size="20px"
-                            />
-                            <span>{{ itemTicket.ticketDirection === 'INCOME' ? 'Доход' : 'Расход' }}</span>
+                      <q-card flat class="app-ticket-card">
+                        <div class="app-ticket-strip" :class="directionClass(itemTicket.ticketDirection)"/>
+                        <q-card-section class="q-py-sm" :class="directionClass(itemTicket.ticketDirection)">
+                          <div class="row items-center justify-between no-wrap">
+                            <div class="row items-center q-gutter-x-sm">
+                              <q-icon :name="directionIcon(itemTicket.ticketDirection)" size="20px"/>
+                              <span class="text-weight-medium">{{ directionLabel(itemTicket.ticketDirection) }}</span>
+                            </div>
+                            <q-badge outline :color="itemTicket.ticketDirection === 'INCOME' ? 'positive' : 'negative'">
+                              {{ directionLabel(itemTicket.ticketDirection) }}
+                            </q-badge>
                           </div>
                         </q-card-section>
-                        <q-separator/>
                         <q-list>
                           <q-item
                             v-for="(itemOperation, indexOperation) in itemTicket.operations"
                             :key="indexOperation"
+                            class="app-operation-row"
                             clickable
                           >
                             <q-menu auto-close>
@@ -89,43 +91,42 @@
                                 </q-item>
                               </q-list>
                             </q-menu>
-                            <q-item-section>
-                              <q-item-label>{{ itemOperation.name }}</q-item-label>
-                              <q-item-label v-if="itemOperation.comment" caption>
+                            <div class="min-width-0">
+                              <div class="text-body2">{{ itemOperation.name }}</div>
+                              <div v-if="itemOperation.comment" class="text-caption text-app-muted q-mt-xs">
                                 {{ itemOperation.comment }}
-                              </q-item-label>
-                              <q-item-label caption>
+                              </div>
+                              <div class="app-operation-tags q-mt-xs">
                                 <q-chip
                                   v-for="(itemTag, indexTag) in itemOperation.tags"
                                   :key="indexTag"
                                   size="sm"
+                                  dense
                                   color="primary"
                                   text-color="white"
                                 >
                                   {{ itemTag.name }}
                                 </q-chip>
-                              </q-item-label>
-                            </q-item-section>
-                            <q-item-section side class="gt-sm">
+                              </div>
+                            </div>
+                            <div class="app-operation-category">
                               <q-badge outline color="primary">
                                 {{ getCategoryName(itemOperation) }}
                               </q-badge>
-                            </q-item-section>
-                            <q-item-section side>
-                              <div class="text-right">{{ formatSum(itemOperation.sum) }}</div>
-                            </q-item-section>
+                            </div>
+                            <div class="app-operation-sum text-weight-medium">
+                              {{ formatSum(itemOperation.sum) }}
+                            </div>
                           </q-item>
                         </q-list>
-                        <q-separator/>
-                        <q-list>
-                          <q-item>
-                            <q-item-section>
-                              <div class="text-right text-weight-bold">
-                                {{ formatSum(itemTicket.totalSum) }}
-                              </div>
-                            </q-item-section>
-                          </q-item>
-                        </q-list>
+                        <div class="app-ticket-dashed"/>
+                        <div class="app-ticket-total">
+                          <span class="text-app-muted">Итого по чеку</span>
+                          <span class="app-operation-sum text-weight-bold"
+                                :class="itemTicket.ticketDirection === 'INCOME' ? 'text-positive' : 'text-negative'">
+                            {{ formatSum(itemTicket.totalSum) }}
+                          </span>
+                        </div>
                       </q-card>
                     </div>
                   </q-timeline-entry>
@@ -138,7 +139,7 @@
     </div>
 
     <q-dialog v-model="deleteOperationView" persistent backdrop-filter="blur(4px)">
-      <q-card style="max-width: 90vw;">
+      <q-card class="app-dialog-card">
         <dialog-header title="Удаление операции"/>
         <q-card-section>
           Удалить операцию «{{ currentOperation.name }}» на сумму {{ formatSum(currentOperation.sum) }}?
@@ -252,4 +253,13 @@ const isEmptyList = (ticketList: TicketList): boolean =>
   !ticketList || !ticketList.days || ticketList.days.length === 0;
 
 const getCategoryName = (operation: Operation): string => operation.category?.name ?? '';
+
+const directionLabel = (direction: string): string =>
+  direction === 'INCOME' ? 'Доход' : 'Расход';
+
+const directionIcon = (direction: string): string =>
+  direction === 'INCOME' ? 'arrow_circle_up' : 'arrow_circle_down';
+
+const directionClass = (direction: string): string =>
+  direction === 'INCOME' ? 'app-income' : 'app-expenditure';
 </script>

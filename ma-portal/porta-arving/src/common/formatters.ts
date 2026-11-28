@@ -1,14 +1,19 @@
 import {Notify} from 'quasar';
 
-// Форматирование сумм в одном месте: ноль и некорректные значения не выглядят как пустота.
-export function formatSum(value?: number | string | null, zeroLabel = '0'): string {
+// Все деньги в интерфейсе: разряды пробелами, запятая, ровно две цифры после неё.
+const moneyFormatter = new Intl.NumberFormat('ru-RU', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
+export function formatSum(value?: number | string | null, zeroLabel = '0,00'): string {
   const numberValue = Number(value);
-  if (!Number.isFinite(numberValue) || numberValue === 0)
+  if (!Number.isFinite(numberValue))
     return zeroLabel;
-  return numberValue.toLocaleString('ru-RU');
+  return moneyFormatter.format(numberValue);
 }
 
-export function formatMoney(value?: number | string | null, currency?: string, zeroLabel = '0'): string {
+export function formatMoney(value?: number | string | null, currency?: string, zeroLabel = '0,00'): string {
   const sum = formatSum(value, zeroLabel);
   return currency ? `${sum} ${currency}` : sum;
 }

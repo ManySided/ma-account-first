@@ -2,7 +2,7 @@
   <q-page>
     <div class="q-pa-md">
       <div class="row justify-center">
-        <div class="col-md-8" style="padding-left: 5px">
+        <div class="col-md-8 col-12">
           <q-card flat bordered>
             <q-card-section class="q-pt-xs">
               <!-- Секция чека -->
@@ -20,7 +20,7 @@
                   label="Название"
                   hide-bottom-space
                   :error="!isValidFieldName"
-                  error-message="Название долга должно быть заполнено"/>
+                  error-message="Поле «Название долга» должно быть заполнено"/>
                 <q-input outlined v-model="storeDebt.getCurrentDebt.description" type="textarea" label="Описание"/>
                 <date-field
                   v-model:dateVariable="storeDebt.getCurrentDebt.createDate"
@@ -31,7 +31,7 @@
                          :readonly="!isCreate"
                          min="0"
                          :error="!isValidFieldSum"
-                         error-message="Начальная сумма должна быть заполнена"
+                         error-message="Поле «Сумма долга» должно быть заполнено"
                          hide-bottom-space
                          label="Сумма долга"/>
                 <q-input outlined v-model="storeDebt.getCurrentDebt.sumDebtCurrent"
@@ -41,7 +41,7 @@
                 <q-checkbox v-model="storeDebt.getCurrentDebt.debtorFlag">
                   Должник
                   <q-tooltip>
-                    При установке галочки долг считается Вашим, и Вы должны его отдать
+                    При установке галочки долг считается вашим, и вы должны его отдать
                   </q-tooltip>
                 </q-checkbox>
               </div>
@@ -56,7 +56,7 @@
                       {{ formattedDate(itemOperation.ticket.date) }}
                     </q-item-section>
                     <q-item-section>
-                      <div style="text-align: right">{{ formattedNumber(itemOperation.sumOperation) }}
+                      <div class="text-right">{{ formattedNumber(itemOperation.sumOperation) }}
                         {{ storeStuff.getAccountCurrencyShortName }}
                       </div>
                     </q-item-section>

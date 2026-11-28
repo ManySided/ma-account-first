@@ -5,10 +5,17 @@
         <q-card-section class="q-pb-xs">
           <q-btn flat color="primary" icon="arrow_back" label="Вернуться" @click="leavePage"/>
         </q-card-section>
-        <q-card-section class="q-pt-none">
-          <div class="row q-gutter-md items-center">
+        <q-separator/>
+        <q-card-section class="q-pt-md">
+          <div class="row q-col-gutter-md items-stretch">
             <div class="col-md-2 col-12">
               <date-field v-model:date-variable="thisTicket.date" field-name="Дата чека" can-change/>
+            </div>
+            <div class="col-md-2 col-12">
+              <div class="app-direction-banner full-height" :class="isIncome ? 'app-income' : 'app-expenditure'">
+                <q-icon :name="isIncome ? 'arrow_circle_up' : 'arrow_circle_down'" size="20px"/>
+                <span>{{ isIncome ? 'Доход' : 'Расход' }}</span>
+              </div>
             </div>
             <div class="col-md-2 col-12">
               <q-select
@@ -24,14 +31,14 @@
               />
             </div>
             <div class="col-md-2 col-12">
-              <q-item class="app-date-field rounded-borders">
+              <q-item class="app-date-field rounded-borders full-height">
                 <q-item-section>
                   <q-item-label caption class="text-app-muted">Итого</q-item-label>
-                  <span>{{ formatSum(thisTicket.totalSum) }}</span>
+                  <span class="app-operation-sum text-weight-medium">{{ formatSum(thisTicket.totalSum) }}</span>
                 </q-item-section>
               </q-item>
             </div>
-            <div class="col-md col-12 column items-end">
+            <div class="col-md-4 col-12 column items-end justify-center">
               <q-btn color="primary" icon="note_add" label="Сохранить чек" @click="saveTicket"/>
             </div>
           </div>
@@ -75,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import {ref} from 'vue';
+import {computed, ref} from 'vue';
 import {useRouter} from 'vue-router';
 import DateField from 'components/utils/DateField.vue';
 import OperationEditRow from 'components/utils/OperationEditRow.vue';
@@ -110,6 +117,8 @@ const thisTicket = ref({
   ],
   totalSum: 0
 } as Ticket);
+
+const isIncome = computed(() => thisTicket.value.ticketDirection === 'INCOME');
 
 const addOperation = () => {
   thisTicket.value.operations.push({

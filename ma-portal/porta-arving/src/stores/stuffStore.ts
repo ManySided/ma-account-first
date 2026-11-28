@@ -25,7 +25,7 @@ export const useStuffStore = defineStore('stuff', {
       return state.accountName;
     },
     getAccountCurrentSum(state) {
-      return formatSum(state.accountCurrentSum, '0');
+      return formatSum(state.accountCurrentSum);
     },
     getAccountCurrencyShortName(state) {
       return state.accountCurrencyShortName;

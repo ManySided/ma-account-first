@@ -54,7 +54,7 @@
     </div>
 
     <q-dialog v-model="showDialogSave" persistent backdrop-filter="blur(4px)">
-      <q-card style="width: 600px; max-width: 90vw;">
+      <q-card class="app-dialog-card">
         <dialog-header title="Сохранение счёта"/>
         <q-card-section>
           Сохранить счёт «{{ thisAccount.name }}»?
@@ -64,7 +64,7 @@
     </q-dialog>
 
     <q-dialog v-model="showDialogRemove" persistent backdrop-filter="blur(4px)">
-      <q-card style="width: 600px; max-width: 90vw;">
+      <q-card class="app-dialog-card">
         <dialog-header title="Удаление счёта"/>
         <q-card-section>
           Удалить счёт «{{ thisAccount.name }}»?

@@ -33,7 +33,7 @@
             <q-card-section class="q-pt-xs">
               <div class="text-overline">Редактирование категории</div>
             </q-card-section>
-            <q-card-section>
+            <q-card-section class="column q-gutter-y-md">
               <q-input outlined v-model="currentCategory.name" label="Название"/>
               <q-select
                 outlined
@@ -64,7 +64,7 @@
     </div>
 
     <q-dialog v-model="deleteCategoryView" persistent backdrop-filter="blur(4px)">
-      <q-card style="width: 600px; max-width: 90vw;">
+      <q-card class="app-dialog-card">
         <dialog-header title="Удаление категории"/>
         <q-card-section>
           Удалить категорию «{{ currentCategory.name }}»?

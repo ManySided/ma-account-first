@@ -15,9 +15,9 @@
   </q-input>
 
   <q-dialog v-model="showSelectCategory">
-    <q-card style="width: 700px; max-width: 90vw; height: 460px">
+    <q-card class="app-dialog-card app-dialog-card--wide">
       <dialog-header title="Выбор категории"/>
-      <q-card-section>
+      <q-card-section class="column q-gutter-y-md">
         <q-input ref="filterRef" outlined v-model="filterRow" label="Фильтр" clearable>
           <template v-slot:append>
             <q-icon name="search"/>
@@ -30,7 +30,7 @@
         />
       </q-card-section>
       <q-card-section>
-        <q-scroll-area class="app-scroll-list">
+        <q-scroll-area class="app-dialog-scroll">
           <q-tree
             :nodes="categoryStore.getTreeCategoryRelevant"
             node-key="id"

@@ -14,7 +14,7 @@
           <q-card-section horizontal>
             <q-card-section class="q-pt-xs">
               <div class="text-h6">{{ item.name }}</div>
-              <div class="text-caption text-grey">{{ item.description }}</div>
+              <div class="text-caption text-app-muted q-mt-xs">{{ item.description }}</div>
             </q-card-section>
             <q-card-section class="col-5 flex flex-center">
               <q-badge color="white" text-color="primary" :label="progressLabel(item)"/>

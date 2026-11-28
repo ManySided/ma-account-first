@@ -1,4 +1,5 @@
 <template>
+  <div class="q-gutter-y-md">
   <div class="row">
     <div class="col-7 q-pr-xs">
       <q-input
@@ -28,6 +29,7 @@
         v-model="operationVariable.sum"
         @change="emit('changeSum')"
         type="number"
+        input-class="text-right"
         hide-bottom-space
         :error="!isValidSum"
         error-message="Поле «Сумма операции» должно быть заполнено"
@@ -40,10 +42,10 @@
     </div>
   </div>
 
-  <div class="row items-center q-gutter-xs">
+  <div class="row items-center q-gutter-x-sm">
     <q-btn flat color="primary" label="Добавить тег" size="sm">
       <q-popup-proxy>
-        <div class="q-pa-md" style="max-width: 350px">
+        <div class="q-pa-md app-tag-popup">
           <q-list>
             <q-item>
               <q-item-section>
@@ -78,9 +80,10 @@
       {{ itemTag.name }}
     </q-chip>
   </div>
+  </div>
 
   <q-dialog v-model="showSearchLikedGroups" @hide="operationStore.actionClearLikedGroups()">
-    <q-list separator class="bg-white text-dark shadow-2" style="min-width: 300px">
+    <q-list separator class="bg-white text-dark shadow-2 app-menu-min">
       <q-item
         clickable
         v-for="(itemOperation, indexOperation) in operationStore.getLikedGroups"
