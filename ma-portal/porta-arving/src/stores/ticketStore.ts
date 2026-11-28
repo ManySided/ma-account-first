@@ -12,74 +12,72 @@ export const useTicketStore = defineStore('ticket', {
   getters: {
     getTicketsOfDayList(state) {
       return state.ticketsOfDay;
-    },
+    }
   },
 
   actions: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    actionSaveTicket(ticket: Ticket, callback: any) {
-      api.post('/api/service/ticket', ticket)
+    actionSaveTicket(ticket: Ticket, callback?: () => void): Promise<void> {
+      return api.post('/api/service/ticket', ticket)
         .then(() => {
-          callback()
+          if (callback) callback();
           Notify.create({
             color: 'primary',
             position: 'top',
             message: 'Чек сохранён успешно',
             icon: 'check_circle_outline'
-          })
+          });
         })
-        .catch(handleError)
+        .catch(handleError);
     },
-    actionLoadTicketsByFilter(accountId: number,
-                              from: string,
-                              to: string,
-                              name?: string,
-                              categories?: Category[],
-                              directions?: number[],
-    ) {
-      api.post('/api/service/ticket/filter',
-        {
-          accountId: accountId,
-          from: from,
-          to: to,
-          name: name,
-          categories: categories,
-          directions: directions
-        })
+
+    actionLoadTicketsByFilter(
+      accountId: number,
+      from: string,
+      to: string,
+      name?: string,
+      categories?: Category[],
+      directions?: string[]
+    ): Promise<void> {
+      return api.post('/api/service/ticket/filter', {
+        accountId,
+        from,
+        to,
+        name,
+        categories,
+        directions
+      })
         .then((response) => {
-          this.ticketsOfDay = response.data
+          this.ticketsOfDay = response.data;
         })
-        .catch(handleError)
+        .catch(handleError);
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    actionDeleteOperation(operationId: number, callback: any) {
-      const params = {operationId: operationId};
-      api.delete('/api/service/ticket/operation', {params})
+
+    actionDeleteOperation(operationId: number, callback?: () => void): Promise<void> {
+      return api.delete('/api/service/ticket/operation', {params: {operationId}})
         .then(() => {
-          callback()
+          if (callback) callback();
           Notify.create({
             color: 'positive',
             position: 'top',
-            message: 'Операция удалёна',
+            message: 'Операция удалена',
             icon: 'done'
-          })
+          });
         })
-        .catch(handleError)
+        .catch(handleError);
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    actionUpdateOperation(operation: Operation, callback?: any) {
-      api.put('/api/service/ticket/operation', operation)
+
+    actionUpdateOperation(operation: Operation, callback?: () => void): Promise<void> {
+      return api.put('/api/service/ticket/operation', operation)
         .then(() => {
-          if (callback)
-            callback()
+          if (callback) callback();
           Notify.create({
             color: 'primary',
             position: 'top',
             message: 'Операция обновлена успешно',
             icon: 'check_circle_outline'
-          })
+          });
         })
-        .catch(handleError)
+        .catch(handleError);
     }
   }
 });

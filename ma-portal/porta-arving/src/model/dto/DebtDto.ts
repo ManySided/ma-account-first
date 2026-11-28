@@ -1,5 +1,5 @@
 import Ticket from 'src/model/dto/TicketDto';
-import {date} from 'quasar';
+import {nowServerDate} from 'src/common/dateUtils';
 
 export interface DebtOperation {
   id?: number
@@ -25,7 +25,7 @@ export interface Debt {
 }
 
 export function createEmptyDebt(): Debt {
-  const nowDate = date.formatDate(Date.now(), 'YYYY-MM-DD');
+  const nowDate = nowServerDate();
   return {
     isActive: true,
     createDate: nowDate,
@@ -39,24 +39,8 @@ export function createEmptyDebt(): Debt {
   } as Debt
 }
 
-export const isValidName = (d: Debt) => {
-  if (d) {
-    return d.name && d.name.length > 0
-  }
-  return false;
-}
-export const isValidDate = (d: Debt) => {
-  if (d) {
-    return d.createDate && d.createDate.length > 0;
-  }
-  return false;
-}
-export const isValidSum = (d: Debt) => {
-  if (d) {
-    return Number(d.sumDebt) > 0;
-  }
-  return false;
-}
-export const isValidDebt = (d: Debt) => {
-  return isValidName(d) && isValidDate(d) && isValidSum(d)
-}
+export const isValidName = (d: Debt): boolean => Boolean(d && d.name && d.name.length > 0);
+export const isValidDate = (d: Debt): boolean => Boolean(d && d.createDate && d.createDate.length > 0);
+export const isValidSum = (d: Debt): boolean => Boolean(d && Number(d.sumDebt) > 0);
+export const isValidDebt = (d: Debt): boolean =>
+  isValidName(d) && isValidDate(d) && isValidSum(d);

@@ -14,7 +14,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/workspace/:accountId',
     component: () => import('layouts/WorkspaceLayout.vue'),
-    props: true,
+    props: (route) => ({accountId: Number(route.params.accountId)}),
     children: [
       {
         name: 'account',
@@ -45,7 +45,7 @@ const routes: RouteRecordRaw[] = [
         path: 'debt/:debtId',
         name: 'debtEdit',
         component: () => import('pages/debt/DebtEditPage.vue'),
-        props: true
+        props: (route) => ({debtId: Number(route.params.debtId)})
       },
       {
         path: 'debt',

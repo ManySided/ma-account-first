@@ -8,45 +8,32 @@
     persistent
     backdrop-filter="blur(4px)">
     <q-card>
-      <q-bar>
-        <div>Добавление операции долга</div>
-        <q-space/>
-        <q-btn dense flat icon="close" v-close-popup>
-          <q-tooltip class="bg-white text-primary">Close</q-tooltip>
-        </q-btn>
-      </q-bar>
+      <dialog-header title="Добавление операции долга"/>
       <q-card-section>
-        <q-card-section class="row items-center">
-          <div class="row">
-            <div class="col-6 field-padding">
-              <q-input outlined v-model="operationSum" label="Сумма" type="number"/>
-            </div>
-            <div class="col-6 field-padding">
-              <custom-field-date v-model:dateVariable="operationDate"
-                                 field-name="Дата создания" can-change/>
-            </div>
+        <div class="row">
+          <div class="col-6 q-pr-xs">
+            <q-input outlined v-model="operationSum" label="Сумма" type="number"/>
           </div>
-        </q-card-section>
+          <div class="col-6 q-pl-xs">
+            <date-field v-model:dateVariable="operationDate" field-name="Дата" can-change/>
+          </div>
+        </div>
       </q-card-section>
 
-      <q-card-actions align="right">
-        <q-btn flat label="Отмена" v-close-popup/>
-        <q-btn flat label="Сохранить" v-close-popup @click="methodAddValue"/>
-      </q-card-actions>
+      <form-actions confirm-label="Сохранить" @confirm="methodAddValue"/>
     </q-card>
   </q-dialog>
 </template>
 
 <script setup lang="ts">
 import {ref} from 'vue';
-import CustomFieldDate from 'components/utils/CustomFieldDate.vue';
-import {date} from 'quasar';
+import DateField from 'components/utils/DateField.vue';
+import DialogHeader from 'components/common/DialogHeader.vue';
+import FormActions from 'components/common/FormActions.vue';
+import {nowServerDate} from 'src/common/dateUtils';
 import {useDebtStore} from 'stores/debtStore';
 
-defineOptions({
-  name: 'AddDebt',
-  components: {CustomFieldDate},
-});
+defineOptions({name: 'AddDebt'});
 const myProps = defineProps(['debtId']);
 const myEmits = defineEmits(['addEvent']);
 
@@ -54,7 +41,7 @@ const myEmits = defineEmits(['addEvent']);
 const debtStore = useDebtStore();
 
 // variables
-const operationDate = ref(date.formatDate(Date.now(), 'YYYY-MM-DD'))
+const operationDate = ref(nowServerDate())
 const operationSum = ref(0.0)
 const showAddDebt = ref(false)
 
@@ -75,9 +62,3 @@ const updateDebt = () => {
 }
 
 </script>
-
-<style lang="sass" scoped>
-.field-padding
-  padding-right: 5px
-  padding-bottom: 5px
-</style>

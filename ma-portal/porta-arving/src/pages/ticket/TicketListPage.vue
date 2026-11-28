@@ -1,110 +1,85 @@
 <template>
   <q-page>
-    <div class="q-pa-md example-row-equal-width">
-      <div class="row">
-
-      </div>
-      <div class="row">
-        <div class="col-md-3">
-          <!-- Фильтр по операциям -->
-          <div class="row-md-3">
-            <q-card class="my-card" flat bordered>
-              <q-card-section style="background-color: #f2f2f2">
-                <div class="text-h6">фильтр</div>
-              </q-card-section>
-              <q-separator/>
-
-              <q-list>
-                <q-item>
-                  <q-item-section>
-                    <custom-field-date v-model:dateVariable="filterStartDate"
-                                       field-name="дата начала"
-                                       can-change/>
-                  </q-item-section>
-                </q-item>
-                <q-item>
-                  <q-item-section>
-                    <custom-field-date v-model:dateVariable="filterEndDate"
-                                       field-name="дата окончания"
-                                       can-change/>
-                  </q-item-section>
-                </q-item>
-                <q-item>
-                  <q-item-section>
-                    <q-input outlined v-model="filterName" type="text" label="описание"/>
-                  </q-item-section>
-                </q-item>
-              </q-list>
-              <q-separator/>
-
-              <q-card-actions vertical>
-                <q-btn flat @click="findTicketsMethod">найти</q-btn>
-              </q-card-actions>
-            </q-card>
-          </div>
+    <div class="q-pa-md">
+      <div class="row q-gutter-md">
+        <div class="col-md-3 col-12">
+          <q-card flat bordered>
+            <q-card-section class="q-pb-xs">
+              <div class="text-overline">Фильтр</div>
+            </q-card-section>
+            <q-card-section class="q-pt-none">
+              <div class="column q-gutter-sm">
+                <date-field v-model:date-variable="filterStartDate"
+                            field-name="дата начала"
+                            can-change/>
+                <date-field v-model:date-variable="filterEndDate"
+                            field-name="дата окончания"
+                            can-change/>
+                <q-input v-model="filterName" outlined label="Описание" clearable/>
+                <q-btn color="primary" label="Найти" @click="findTicketsMethod"/>
+              </div>
+            </q-card-section>
+          </q-card>
         </div>
 
-        <!-- Список операций по дням -->
-        <div class="col-9" style="padding-left: 5px">
-          <q-card class="my-card" flat bordered>
-            <q-card-section style="background-color: #f2f2f2">
+        <div class="col-md col-12">
+          <q-card flat bordered>
+            <q-card-section class="q-pb-xs">
               <div class="row items-center no-wrap">
-                <div class="col">
-                  <div class="text-h6">Операции</div>
-                </div>
-
+                <div class="col text-overline">Операции</div>
                 <div class="col-auto">
                   <q-btn color="primary"
                          icon="add"
-                         size="10px"
-                         @click="$router.push({name:'ticketEdit'})">
-                    Добавить новый чек
-                  </q-btn>
+                         size="sm"
+                         label="Добавить чек"
+                         @click="$router.push({name: 'ticketEdit'})"/>
                 </div>
               </div>
             </q-card-section>
-            <q-separator/>
             <q-card-section>
-              <q-scroll-area :style="{ height: windowHeight-200+'px', width: 'auto' }">
-                <div v-if="isEmptyList(storeTicket.getTicketsOfDayList)">Операции не найдены</div>
-                <q-timeline color="secondary" v-if="!isEmptyList(storeTicket.getTicketsOfDayList)">
-                  <q-timeline-entry v-for="(itemDay, indexDay) in storeTicket.getTicketsOfDayList.days" :key="indexDay"
-                                    :subtitle="formattedDate(itemDay.dayDate)"
-                                    :title="formattedNumber(itemDay.sumOfDay)">
-                    <div v-for="(itemTicket, indexTicket) in itemDay.tickets"
-                         :key="indexTicket" style="padding-bottom: 20px">
-                      <q-card class="my-card"
-                              flat bordered
-                              :style="{ background: itemTicket.ticketDirection==='EXPENDITURE'?'#fbfcfe':'#eef7f0'}">
-                        <!-- Заголовок чека -->
-                        <div style="padding-left: 20px; padding-top: 5px">
-                          <div class="text q-mb-sm" v-if="itemTicket.ticketDirection==='EXPENDITURE'">
-                            <q-icon name="arrow_circle_down" color="blue" size="20px"/>
-                            Расход
+              <q-scroll-area class="app-scroll-list">
+                <empty-state
+                  v-if="isEmptyList(storeTicket.getTicketsOfDayList)"
+                  icon="receipt_long"
+                  text="Операции не найдены"
+                />
+                <q-timeline v-else color="primary">
+                  <q-timeline-entry
+                    v-for="(itemDay, indexDay) in storeTicket.getTicketsOfDayList.days"
+                    :key="indexDay"
+                    :subtitle="toViewDate(itemDay.dayDate)"
+                    :title="formatSum(itemDay.sumOfDay)"
+                  >
+                    <div
+                      v-for="(itemTicket, indexTicket) in itemDay.tickets"
+                      :key="indexTicket"
+                      class="q-mb-md"
+                    >
+                      <q-card flat bordered class="bg-grey-1">
+                        <q-card-section class="q-py-sm">
+                          <div class="row items-center q-gutter-x-sm">
+                            <q-icon
+                              :name="itemTicket.ticketDirection === 'INCOME' ? 'arrow_circle_up' : 'arrow_circle_down'"
+                              :color="itemTicket.ticketDirection === 'INCOME' ? 'positive' : 'negative'"
+                              size="20px"
+                            />
+                            <span>{{ itemTicket.ticketDirection === 'INCOME' ? 'Доход' : 'Расход' }}</span>
                           </div>
-                          <div class="text q-mb-sm" v-if="itemTicket.ticketDirection==='INCOME'">
-                            <q-icon name="arrow_circle_up" color="green" size="20px"/>
-                            Доход
-                          </div>
-                        </div>
+                        </q-card-section>
                         <q-separator/>
-                        <!-- Тело чека -->
-
-                        <!-- Список операций -->
                         <q-list>
-                          <!-- Отдельная операция -->
-                          <q-item clickable
-                                  v-for="(itemOperation, indexOperation) in itemTicket.operations"
-                                  :key="indexOperation">
+                          <q-item
+                            v-for="(itemOperation, indexOperation) in itemTicket.operations"
+                            :key="indexOperation"
+                            clickable
+                          >
                             <q-menu auto-close>
-                              <q-list style="min-width: 100px">
+                              <q-list style="min-width: 160px">
                                 <q-item clickable @click="viewEditOperationMethod(itemOperation)">
                                   <q-item-section avatar>
                                     <q-icon name="edit"/>
                                   </q-item-section>
-                                  <q-item-section>
-                                    Редактировать
-                                  </q-item-section>
+                                  <q-item-section>Редактировать</q-item-section>
                                 </q-item>
                                 <q-item clickable @click="viewDeleteOperationMethod(itemOperation)">
                                   <q-item-section avatar>
@@ -116,246 +91,165 @@
                             </q-menu>
                             <q-item-section>
                               <q-item-label>{{ itemOperation.name }}</q-item-label>
-                              <q-item-label caption v-if="itemOperation.comment">
+                              <q-item-label v-if="itemOperation.comment" caption>
                                 {{ itemOperation.comment }}
                               </q-item-label>
                               <q-item-label caption>
                                 <q-chip
+                                  v-for="(itemTag, indexTag) in itemOperation.tags"
+                                  :key="indexTag"
                                   size="sm"
                                   color="primary"
                                   text-color="white"
-                                  v-for="(itemTag, indexTag) in itemOperation.tags" :key="indexTag">
+                                >
                                   {{ itemTag.name }}
                                 </q-chip>
                               </q-item-label>
                             </q-item-section>
-                            <q-item-section>
-                              <div class="column items-center self-start">
-                                <q-badge outline color="primary" style="size: 5px">
-                                  {{ getCategoryName(itemOperation) }}
-                                </q-badge>
-                              </div>
+                            <q-item-section side class="gt-sm">
+                              <q-badge outline color="primary">
+                                {{ getCategoryName(itemOperation) }}
+                              </q-badge>
                             </q-item-section>
-                            <q-item-section>
-                              <!-- Описание товара (количество * цена за единицу) -->
-                              <div style="text-align: right"></div>
-                            </q-item-section>
-                            <q-item-section>
-                              <div style="text-align: right">{{ formattedNumber(itemOperation.sum) }}</div>
+                            <q-item-section side>
+                              <div class="text-right">{{ formatSum(itemOperation.sum) }}</div>
                             </q-item-section>
                           </q-item>
                         </q-list>
                         <q-separator/>
-                        <!-- Итог по чеку -->
                         <q-list>
                           <q-item>
                             <q-item-section>
-                              <div style="text-align: right"><b>{{ formattedNumber(itemTicket.totalSum) }}</b></div>
+                              <div class="text-right text-weight-bold">
+                                {{ formatSum(itemTicket.totalSum) }}
+                              </div>
                             </q-item-section>
                           </q-item>
                         </q-list>
-
                       </q-card>
                     </div>
                   </q-timeline-entry>
                 </q-timeline>
               </q-scroll-area>
             </q-card-section>
-            <q-separator/>
           </q-card>
         </div>
       </div>
     </div>
 
     <q-dialog v-model="deleteOperationView" persistent backdrop-filter="blur(4px)">
-      <q-card>
-        <q-bar>
-          <div>Удаление операции</div>
-          <q-space/>
-          <q-btn dense flat icon="close" v-close-popup>
-            <q-tooltip class="bg-white text-primary">Close</q-tooltip>
-          </q-btn>
-        </q-bar>
+      <q-card style="max-width: 90vw;">
+        <dialog-header title="Удаление операции"/>
         <q-card-section>
-          Удалить операция "{{ currentOperation.name }}" на сумму {{ formattedNumber(currentOperation.sum) }}?
+          Удалить операцию «{{ currentOperation.name }}» на сумму {{ formatSum(currentOperation.sum) }}?
         </q-card-section>
-
-        <q-card-actions align="right">
-          <q-btn flat label="Отмена" v-close-popup/>
-          <q-btn flat label="Удалить" v-close-popup @click="deleteOperationMethod"/>
-        </q-card-actions>
+        <form-actions confirm-label="Удалить" danger @confirm="deleteOperationMethod"/>
       </q-card>
     </q-dialog>
 
-    <q-dialog
-      v-model="editOperationView"
-      persistent
-      backdrop-filter="blur(4px)"
-      full-width>
+    <q-dialog v-model="editOperationView" persistent backdrop-filter="blur(4px)" full-width>
       <q-card>
-        <q-bar>
-          <div>Редактирование операции</div>
-          <q-space/>
-          <q-btn dense flat icon="close" v-close-popup>
-            <q-tooltip class="bg-white text-primary">Close</q-tooltip>
-          </q-btn>
-        </q-bar>
+        <dialog-header title="Редактирование операции"/>
         <q-card-section>
           <operation-edit-row
-            v-model:operationVariable="currentOperation"
+            v-model:operation-variable="currentOperation"
             :account-id="storeStuff.getAccountId"
-            @change-sum="refreshTotalSumMethod"
           />
         </q-card-section>
-
-        <q-card-actions align="right">
-          <q-btn flat label="Отмена" v-close-popup/>
-          <q-btn flat label="Сохранить" v-close-popup @click="saveOperationMethod"/>
-        </q-card-actions>
+        <form-actions confirm-label="Сохранить" @confirm="saveOperationMethod"/>
       </q-card>
     </q-dialog>
-
   </q-page>
 </template>
 
-<script lang="ts">
-import {defineComponent, ref} from 'vue';
-import {useAccountStore} from 'stores/accountStore';
+<script setup lang="ts">
+import {ref} from 'vue';
 import {useTicketStore} from 'stores/ticketStore';
 import {useStuffStore} from 'stores/stuffStore';
 import {useTagStore} from 'stores/tagsStore';
-import CustomFieldDate from 'components/utils/CustomFieldDate.vue';
+import DateField from 'components/utils/DateField.vue';
 import OperationEditRow from 'components/utils/OperationEditRow.vue';
+import DialogHeader from 'components/common/DialogHeader.vue';
+import FormActions from 'components/common/FormActions.vue';
+import EmptyState from 'components/common/EmptyState.vue';
 import {isValidOperation, Operation, TicketList} from 'src/model/dto/TicketDto';
-import {date} from 'quasar';
+import {parseServerDate, toServerDate, toViewDate} from 'src/common/dateUtils';
+import {formatSum} from 'src/common/formatters';
 
-export default defineComponent({
-  name: 'TicketListPage',
-  components: {CustomFieldDate, OperationEditRow},
+defineOptions({name: 'TicketListPage'});
 
-  setup() {
-    // init
-    const windowWidth = ref(window.innerWidth)
-    const windowHeight = ref(window.innerHeight)
+const storeStuff = useStuffStore();
+const storeTicket = useTicketStore();
+const storeTags = useTagStore();
 
-    const storeStuff = useStuffStore();
-    const storeAccount = useAccountStore();
-    const storeTicket = useTicketStore();
-    const storeTags = useTagStore();
+const startDate = toServerDate(storeStuff.getTicketsFilterPeriodFrom);
+const endDate = toServerDate(storeStuff.getTicketsFilterPeriodTo);
 
-    const startDate = (date.formatDate(storeStuff.getTicketsFilterPeriodFrom, 'YYYY-MM-DD'));
-    const endDate = (date.formatDate(storeStuff.getTicketsFilterPeriodTo, 'YYYY-MM-DD'));
+storeStuff.actionUpdateTitlePage('Просмотр чеков');
+// Баланс уже загружает WorkspaceLayout; здесь только список чеков.
+storeTicket.actionLoadTicketsByFilter(storeStuff.getAccountId, startDate, endDate);
 
-    // load data
-    storeStuff.actionUpdateTitlePage('Просмотр чеков');
-    storeStuff.actionUpdateAccountData();
-    storeAccount.loadAccountById(storeStuff.getAccountId)
-    storeTicket.actionLoadTicketsByFilter(storeStuff.getAccountId, startDate, endDate)
+const filterName = ref('');
+const filterStartDate = ref(startDate);
+const filterEndDate = ref(endDate);
+const currentOperation = ref({
+  sum: 0,
+  name: '',
+  comment: '',
+  category: {}
+} as Operation);
+const deleteOperationView = ref(false);
+const editOperationView = ref(false);
 
-    const filterName = ref('');
-    const filterStartDate = ref(startDate);
-    const filterEndDate = ref(endDate);
+const findTicketsMethod = () => {
+  storeStuff.actionUpdateTicketsFilterPeriodFrom(
+    parseServerDate(filterStartDate.value) ?? new Date());
+  storeStuff.actionUpdateTicketsFilterPeriodTo(
+    parseServerDate(filterEndDate.value) ?? new Date());
+  storeTicket.actionLoadTicketsByFilter(
+    storeStuff.getAccountId,
+    filterStartDate.value,
+    filterEndDate.value,
+    filterName.value
+  );
+};
 
-    const currentOperation = ref({
-      sum: 0,
-      name: '',
-      comment: '',
-      category: {}
-    } as Operation);
-    const deleteOperationView = ref(false);
-    const editOperationView = ref(false);
+const refreshAfterMutation = () => {
+  storeStuff.actionUpdateAccountData(true);
+  findTicketsMethod();
+};
 
-    const findTicketsMethod = () => {
-      storeStuff.actionUpdateTicketsFilterPeriodFrom(
-        date.extractDate(filterStartDate.value, 'YYYY-MM-DD'));
-      storeStuff.actionUpdateTicketsFilterPeriodTo(
-        date.extractDate(filterEndDate.value, 'YYYY-MM-DD'));
-      storeTicket.actionLoadTicketsByFilter(storeStuff.getAccountId,
-        filterStartDate.value,
-        filterEndDate.value,
-        filterName.value)
-    }
-    const viewDeleteOperationMethod = (operation: Operation) => {
-      currentOperation.value = operation;
-      deleteOperationView.value = true;
-    }
-    const deleteOperationMethod = () => {
-      if (currentOperation.value.id)
-        storeTicket.actionDeleteOperation(
-          currentOperation.value.id,
-          () => {
-            storeStuff.actionUpdateAccountData();
-            findTicketsMethod();
-          });
-    }
+const viewDeleteOperationMethod = (operation: Operation) => {
+  currentOperation.value = operation;
+  deleteOperationView.value = true;
+};
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
-    const refreshTotalSumMethod = () => {
-    }
-    const viewEditOperationMethod = (operation: Operation) => {
-      storeTags.actionLoadTags(storeStuff.getAccountId)
-      currentOperation.value = operation;
-      editOperationView.value = true;
-    }
-    const saveOperationMethod = () => {
-      if (currentOperation.value && isValidOperation(currentOperation.value)) {
-        const callback = () => {
-          findTicketsMethod()
-        }
-        storeTicket.actionUpdateOperation(currentOperation.value, callback);
-      }
-    }
-
-    return {
-      // init
-      storeAccount,
-      storeTicket,
-      storeStuff,
-      // variable
-      filterName,
-      filterStartDate,
-      filterEndDate,
-      windowWidth,
-      windowHeight,
-      currentOperation,
-      deleteOperationView,
-      editOperationView,
-      //methods
-      findTicketsMethod,
-      viewDeleteOperationMethod,
-      deleteOperationMethod,
-      viewEditOperationMethod,
-      refreshTotalSumMethod,
-      saveOperationMethod
-    }
-  },
-  methods: {
-    formattedNumber(n: number) {
-      if (n)
-        return n.toLocaleString();
-      return '';
-    },
-    formattedDate(d: string) {
-      if (d) {
-        const cloneDate = date.extractDate(d, 'YYYY-MM-DD')
-        return date.formatDate(cloneDate, 'DD.MM.YYYY');
-      }
-      return '';
-    },
-    isEmptyList(ticketList: TicketList) {
-      if (ticketList)
-        return ticketList.days === undefined || ticketList.days.length == 0;
-      return true
-    },
-    getCategoryName(operation: Operation) {
-      if (operation && operation.category)
-        return operation.category.name
-      return '';
-    }
+const deleteOperationMethod = () => {
+  if (currentOperation.value.id) {
+    storeTicket.actionDeleteOperation(currentOperation.value.id, () => {
+      deleteOperationView.value = false;
+      refreshAfterMutation();
+    });
   }
-})
+};
+
+const viewEditOperationMethod = (operation: Operation) => {
+  storeTags.actionLoadTags(storeStuff.getAccountId);
+  currentOperation.value = operation;
+  editOperationView.value = true;
+};
+
+const saveOperationMethod = () => {
+  if (currentOperation.value && isValidOperation(currentOperation.value)) {
+    storeTicket.actionUpdateOperation(currentOperation.value, () => {
+      editOperationView.value = false;
+      refreshAfterMutation();
+    });
+  }
+};
+
+const isEmptyList = (ticketList: TicketList): boolean =>
+  !ticketList || !ticketList.days || ticketList.days.length === 0;
+
+const getCategoryName = (operation: Operation): string => operation.category?.name ?? '';
 </script>
-
-<style scoped>
-
-</style>

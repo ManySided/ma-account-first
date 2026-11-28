@@ -5,50 +5,44 @@ import {handleError} from 'src/common/ErrorHandler';
 
 export const useOperationStore = defineStore('operation', {
   state: () => ({
-    likedGroups: Array<string>(),
-    lastOperation: {} as Operation
+    likedGroups: [] as string[]
   }),
 
   getters: {
     getLikedGroups(state) {
       return state.likedGroups;
-    },
-    getLastOperation(state) {
-      return state.lastOperation;
     }
   },
 
   actions: {
-    actionFindLikedGroups(searchText: string, accountId: number) {
-      api.get('/api/service/operation/findGroupOperationsByName',
-        {
-          params: {
-            accountId: accountId,
-            name: searchText
-          }
-        })
+    actionFindLikedGroups(searchText: string, accountId: number): Promise<void> {
+      return api.get('/api/service/operation/findGroupOperationsByName', {
+        params: {accountId, name: searchText}
+      })
         .then((response) => {
-          this.likedGroups = response.data
+          this.likedGroups = response.data;
         })
-        .catch(handleError)
+        .catch(handleError);
     },
+
     actionClearLikedGroups() {
-      this.likedGroups = new Array<string>();
+      this.likedGroups = [];
     },
-    actionFindLastOperationByNameAndFill(operationName: string, accountId: number, operation: Operation) {
-      api.get('/api/service/operation/findLastOperationByName',
-        {
-          params: {
-            accountId: accountId,
-            name: operationName
-          }
-        })
+
+    actionFindLastOperationByNameAndFill(
+      operationName: string,
+      accountId: number,
+      operation: Operation
+    ): Promise<void> {
+      return api.get('/api/service/operation/findLastOperationByName', {
+        params: {accountId, name: operationName}
+      })
         .then((response) => {
-          operation.name = response.data.name
-          operation.category = response.data.category
-          operation.tags = response.data.tags
+          operation.name = response.data.name;
+          operation.category = response.data.category;
+          operation.tags = response.data.tags;
         })
-        .catch(handleError)
+        .catch(handleError);
     }
   }
 });

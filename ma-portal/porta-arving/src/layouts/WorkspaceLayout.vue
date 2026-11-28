@@ -1,26 +1,26 @@
 <template>
   <q-layout view="lHh Lpr lFf">
-    <q-header elevated style="background-color: #292961">
+    <q-header elevated class="bg-app-brand">
       <q-toolbar class="q-py-sm q-px-md">
         <q-toolbar-title>
           <q-btn color="white" icon="menu" flat>
             <q-menu>
-              <q-list dense style="min-width: 100px">
-                <q-item clickable v-close-popup>
-                  <q-item-section @click="$router.push({name: 'account'})">Текущий счёт</q-item-section>
+              <q-list dense style="min-width: 140px">
+                <q-item clickable v-close-popup @click="$router.push({name: 'account'})">
+                  <q-item-section>Текущий счёт</q-item-section>
                 </q-item>
-                <q-item clickable v-close-popup>
-                  <q-item-section @click="$router.push({name: 'category'})">Категории</q-item-section>
+                <q-item clickable v-close-popup @click="$router.push({name: 'category'})">
+                  <q-item-section>Категории</q-item-section>
                 </q-item>
-                <q-item clickable v-close-popup>
-                  <q-item-section @click="$router.push({name: 'tickets'})">Операции</q-item-section>
+                <q-item clickable v-close-popup @click="$router.push({name: 'tickets'})">
+                  <q-item-section>Операции</q-item-section>
                 </q-item>
-                <q-item clickable v-close-popup>
-                  <q-item-section @click="$router.push({name: 'debts'})">Долги</q-item-section>
+                <q-item clickable v-close-popup @click="$router.push({name: 'debts'})">
+                  <q-item-section>Долги</q-item-section>
                 </q-item>
-                <q-separator></q-separator>
-                <q-item clickable v-close-popup>
-                  <q-item-section @click="$router.push({name: 'importCsv'})">Импорт</q-item-section>
+                <q-separator/>
+                <q-item clickable v-close-popup @click="$router.push({name: 'importCsv'})">
+                  <q-item-section>Импорт</q-item-section>
                 </q-item>
               </q-list>
             </q-menu>
@@ -30,14 +30,14 @@
           </q-avatar>
           <b>Arving</b>
         </q-toolbar-title>
-        <q-spinner color="orange" size="3em" v-if="storeStuff.isShowLoadState"/>
-        <div class="title-page">{{ storeStuff.titlePage }}</div>
+        <q-spinner color="white" size="24px" v-if="storeStuff.isShowLoadState"/>
+        <div class="app-page-title">{{ storeStuff.titlePage }}</div>
         <q-space/>
-        <q-item clickable>
-          <q-item-section @click="$router.push({name: 'dashboard'})">
+        <q-item clickable @click="$router.push({name: 'dashboard'})">
+          <q-item-section>
             <q-item-label>{{ storeStuff.getAccountName }}</q-item-label>
-            <q-item-label caption class="text-white">{{ storeStuff.getAccountCurrentSum }}
-              {{ storeStuff.getAccountCurrencyShortName }}
+            <q-item-label caption class="text-white">
+              {{ storeStuff.getAccountCurrentSum }} {{ storeStuff.getAccountCurrencyShortName }}
             </q-item-label>
           </q-item-section>
         </q-item>
@@ -45,29 +45,30 @@
     </q-header>
 
     <q-page-container>
-      <router-view></router-view>
+      <router-view :key="String($route.params.accountId)"></router-view>
     </q-page-container>
   </q-layout>
 </template>
 
 <script setup lang="ts">
+import {watch} from 'vue';
+import {useRoute} from 'vue-router';
 import {useStuffStore} from 'stores/stuffStore';
 
-const props = defineProps({accountId: Number});
+defineOptions({name: 'WorkspaceLayout'});
 
+const props = defineProps({accountId: Number});
+const route = useRoute();
 const storeStuff = useStuffStore();
 
-storeStuff.actionSetAccountId(props.accountId ?? 0);
-storeStuff.actionUpdateAccountData();
+// Счёт может измениться без пересоздания layout — обновляем стор и данные шапки.
+const loadAccount = () => {
+  if (props.accountId) {
+    storeStuff.actionSetAccountId(props.accountId);
+    storeStuff.actionUpdateAccountData();
+  }
+};
 
-defineOptions({
-  name: 'MainLayout'
-});
-
+loadAccount();
+watch(() => route.params.accountId, loadAccount);
 </script>
-
-<style lang="sass" scoped>
-.title-page
-  text-transform: uppercase
-  font-size: 26px
-</style>

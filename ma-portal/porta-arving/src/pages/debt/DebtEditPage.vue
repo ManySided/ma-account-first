@@ -1,6 +1,6 @@
 <template>
   <q-page>
-    <div class="q-pa-md example-row-equal-width">
+    <div class="q-pa-md">
       <div class="row justify-center">
         <div class="col-md-8" style="padding-left: 5px">
           <q-card flat bordered>
@@ -22,13 +22,13 @@
                   :error="!isValidFieldName"
                   error-message="Название долга должно быть заполнено"/>
                 <q-input outlined v-model="storeDebt.getCurrentDebt.description" type="textarea" label="Описание"/>
-                <custom-field-date
+                <date-field
                   v-model:dateVariable="storeDebt.getCurrentDebt.createDate"
                   field-name="Дата создания"
                   can-change/>
                 <q-input outlined v-model="storeDebt.getCurrentDebt.sumDebt"
                          type="number"
-                         @readonly="!isCreate"
+                         :readonly="!isCreate"
                          min="0"
                          :error="!isValidFieldSum"
                          error-message="Начальная сумма должна быть заполнена"
@@ -41,7 +41,7 @@
                 <q-checkbox v-model="storeDebt.getCurrentDebt.debtorFlag">
                   Должник
                   <q-tooltip>
-                    При указание галочки, будет считаться, что долг принадлежит Вам и Вы его должны отдавать
+                    При установке галочки долг считается Вашим, и Вы должны его отдать
                   </q-tooltip>
                 </q-checkbox>
               </div>
@@ -96,15 +96,16 @@
 import {computed, defineComponent, ref} from 'vue';
 import {useStuffStore} from 'stores/stuffStore';
 import {useDebtStore} from 'stores/debtStore';
-import CustomFieldDate from 'components/utils/CustomFieldDate.vue';
-import {date, Notify} from 'quasar';
+import DateField from 'components/utils/DateField.vue';
 import {useRouter} from 'vue-router';
 import {isValidDebt, isValidName, isValidSum} from 'src/model/dto/DebtDto';
 import AddDebt from 'components/utils/debt/AddDebt.vue';
+import {toViewDate} from 'src/common/dateUtils';
+import {formatSum, notifyValidationError} from 'src/common/formatters';
 
 export default defineComponent({
   name: 'DebtEditPage',
-  components: {CustomFieldDate, AddDebt},
+  components: {DateField, AddDebt},
   props: ['debtId'],
   setup(props) {
     // store
@@ -119,9 +120,6 @@ export default defineComponent({
     storeDebt.actionInitDebt(props.debtId)
 
     const router = useRouter();
-    const windowWidth = ref(window.innerWidth)
-    const windowHeight = ref(window.innerHeight)
-    const id = ref(props.debtId)
     const isCreate = ref(true);
 
     if (props.debtId)
@@ -131,18 +129,8 @@ export default defineComponent({
     const isValidFieldName = computed(() => isValidName(storeDebt.getCurrentDebt))
     const isValidFieldSum = computed(() => isValidSum(storeDebt.getCurrentDebt))
 
-    const formattedNumber = (n: number) => {
-      if (n)
-        return n.toLocaleString();
-      return '';
-    }
-    const formattedDate = (d: string) => {
-      if (d) {
-        const cloneDate = date.extractDate(d, 'YYYY-MM-DD')
-        return date.formatDate(cloneDate, 'DD.MM.YYYY');
-      }
-      return '';
-    }
+    const formattedNumber = (n: number) => formatSum(n)
+    const formattedDate = (d: string) => toViewDate(d)
     const leavePage = () => {
       router.push({name: 'debts'})
     }
@@ -151,13 +139,7 @@ export default defineComponent({
       if (isValidDebt(storeDebt.getCurrentDebt)) {
         saveDebt()
       } else {
-        // сообщить о незаполненных полях
-        Notify.create({
-          color: 'negative',
-          position: 'top',
-          message: 'Валидация формы не пройдена',
-          icon: 'report_problem'
-        })
+        notifyValidationError();
       }
     }
     const saveDebt = () => {
@@ -175,10 +157,7 @@ export default defineComponent({
       storeStuff,
       storeDebt,
       // variable
-      id,
       isCreate,
-      windowWidth,
-      windowHeight,
       // methods
       formattedNumber,
       formattedDate,
@@ -193,7 +172,3 @@ export default defineComponent({
   }
 })
 </script>
-
-<style lang="sass" scoped>
-
-</style>

@@ -1,6 +1,6 @@
 <template>
   <q-layout view="lHh Lpr lFf">
-    <q-header elevated style="background-color: #292961">
+    <q-header elevated class="bg-app-brand">
       <q-toolbar>
         <q-toolbar-title>
           <q-avatar square>

@@ -169,6 +169,83 @@
   font-style: italic;
 }
 
-.my-font {
-  font-family: 'Lato';
+// Дизайн-токены Arving. Новые цвета и отступы добавлять сюда, а не в .vue.
+:root {
+  --app-brand: #292961;
+  --app-primary: #373783;
+  --app-ink: #1f2033;
+  --app-muted: #6b6c83;
+  --app-surface: #fafafa;
+  --app-border: #d7d7e0;
+  --app-radius: 8px;
+  --app-gap: 16px;
+}
+
+.text-app-muted {
+  color: var(--app-muted);
+}
+
+.bg-app-brand {
+  background: var(--app-brand);
+}
+
+.app-dialog-header {
+  background: var(--app-brand);
+  color: #fff;
+}
+
+.app-page-title {
+  font-size: 20px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.app-account-card {
+  width: 300px;
+  border-radius: var(--app-radius);
+}
+
+.app-debt-card {
+  width: 350px;
+  border-radius: var(--app-radius);
+}
+
+.app-scroll-list {
+  height: calc(100vh - 280px);
+  min-height: 200px;
+}
+
+.app-deleted-account {
+  text-decoration: line-through;
+}
+
+.app-date-field {
+  min-height: 40px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.app-code-block {
+  border-radius: var(--app-radius);
+
+  pre {
+    overflow-x: auto;
+    margin: 0;
+    white-space: pre-wrap;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+  }
+
+  ul {
+    margin-left: 0;
+    padding-left: 20px;
+  }
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

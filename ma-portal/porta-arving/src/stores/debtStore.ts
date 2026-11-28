@@ -19,98 +19,79 @@ export const useDebtStore = defineStore('debt', {
   },
 
   actions: {
-    actionInitDebt(debtId: number) {
-      if (debtId) {
-        api.get('/api/service/debt',
-          {
-            params: {
-              id: debtId
-            }
-          })
-          .then((response) => {
-            this.currentDebt = response.data
-          })
-          .catch(handleError)
-      } else this.currentDebt = createEmptyDebt();
-    },
-    actionDebtList(accountId: number) {
-      this.debts = []
-      api.get('/api/service/debt/all',
-        {
-          params: {
-            request: accountId
-          }
-        })
+    actionInitDebt(debtId?: number): Promise<void> {
+      if (!debtId) {
+        this.currentDebt = createEmptyDebt();
+        return Promise.resolve();
+      }
+      return api.get('/api/service/debt', {params: {id: debtId}})
         .then((response) => {
-          this.debts = response.data
+          this.currentDebt = response.data;
         })
-        .catch(handleError)
+        .catch(handleError);
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    actionAddDebtOperation(debtId: number, date: string, sum: number, callback?: any) {
-      api.post('/api/service/debt/operation',
-        {
-          debtId: debtId,
-          date: date,
-          sum: sum
+
+    actionDebtList(accountId: number): Promise<void> {
+      this.debts = [];
+      return api.get('/api/service/debt/all', {params: {request: accountId}})
+        .then((response) => {
+          this.debts = response.data;
         })
+        .catch(handleError);
+    },
+
+    actionAddDebtOperation(debtId: number, date: string, sum: number, callback?: () => void): Promise<void> {
+      return api.post('/api/service/debt/operation', {debtId, date, sum})
         .then(() => {
-          if (callback) callback()
+          if (callback) callback();
         })
-        .catch(handleError)
+        .catch(handleError);
     },
-    actionUpdateDebt(debtId: number) {
-      api.get('/api/service/debt',
-        {
-          params: {
-            id: debtId
-          }
-        })
+
+    actionUpdateDebt(debtId: number): Promise<void> {
+      return api.get('/api/service/debt', {params: {id: debtId}})
         .then((response) => {
           this.debts.forEach((item: Debt): void => {
             if (item.id === debtId) {
-              item.sumDebt = response.data.sumDebt
-              item.sumDebtCurrent = response.data.sumDebtCurrent
-              item.isActive = response.data.isActive
-              item.deleteFlag = response.data.deleteFlag
+              item.sumDebt = response.data.sumDebt;
+              item.sumDebtCurrent = response.data.sumDebtCurrent;
+              item.isActive = response.data.isActive;
+              item.deleteFlag = response.data.deleteFlag;
             }
-          })
+          });
         })
-        .catch(handleError)
+        .catch(handleError);
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    actionCloseDebt(debtId: number | undefined, callback?: any) {
-      if (debtId)
-        api.post('/api/service/debt/close',
-          {
-            id: debtId
-          })
-          .then(() => {
-            if (callback) callback()
-          })
-          .catch(handleError)
+
+    actionCloseDebt(debtId: number | undefined, callback?: () => void): Promise<void> {
+      if (!debtId)
+        return Promise.resolve();
+      return api.post('/api/service/debt/close', {id: debtId})
+        .then(() => {
+          if (callback) callback();
+        })
+        .catch(handleError);
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    actionDeleteDebt(debtId: number | undefined, callback?: any) {
-      const params = {id: debtId};
-      if (debtId)
-        api.delete('/api/service/debt', {params})
-          .then(() => {
-            if (callback) callback()
-          })
-          .catch(handleError)
+
+    actionDeleteDebt(debtId: number | undefined, callback?: () => void): Promise<void> {
+      if (!debtId)
+        return Promise.resolve();
+      return api.delete('/api/service/debt', {params: {id: debtId}})
+        .then(() => {
+          if (callback) callback();
+        })
+        .catch(handleError);
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    actionSaveDebt(accountId: number, callback?: any) {
-      if (this.currentDebt) {
-        this.currentDebt.accountId = accountId
-        api.post('/api/service/debt',
-          this.currentDebt)
-          .then(() => {
-            if (callback) callback()
-          })
-          .catch(handleError)
-      }
+
+    actionSaveDebt(accountId: number, callback?: () => void): Promise<void> {
+      if (!this.currentDebt)
+        return Promise.resolve();
+      this.currentDebt.accountId = accountId;
+      return api.post('/api/service/debt', this.currentDebt)
+        .then(() => {
+          if (callback) callback();
+        })
+        .catch(handleError);
     }
   }
 });

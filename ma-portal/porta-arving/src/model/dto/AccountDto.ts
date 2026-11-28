@@ -1,5 +1,5 @@
 import Currency from 'src/model/dto/DictionaryDto';
-import {date} from 'quasar';
+import {nowServerDateTime} from 'src/common/dateUtils';
 
 export default interface Account {
   id?: number
@@ -8,12 +8,12 @@ export default interface Account {
   startSum: number
   currentSum: number
   currency: Currency
-  created: null | string
+  created: string
   actual: boolean
 }
 
 export function createEmptyAccount(): Account {
-  const nowDate = date.formatDate(Date.now(), 'YYYY-MM-DDTHH:mm:ss');
+  const nowDate = nowServerDateTime();
   return {
     name: '',
     comment: '',
@@ -24,14 +24,11 @@ export function createEmptyAccount(): Account {
   } as Account
 }
 
-export function isValidAccount(account: Account) {
-  if (account) {
-    const isValidName = account.name && account.name.length > 0
-    const isValidStartSum = Number(account.startSum) >= 0
-    let isValidCurrency = false
-    if (account.currency)
-      isValidCurrency = account.currency.id > 0
-    return isValidName && isValidStartSum && isValidCurrency
-  }
-  return false;
+export function isValidAccount(account: Account): boolean {
+  if (!account)
+    return false;
+  const isValidName = Boolean(account.name && account.name.length > 0);
+  const isValidStartSum = Number(account.startSum) >= 0;
+  const isValidCurrency = Boolean(account.currency && account.currency.id > 0);
+  return isValidName && isValidStartSum && isValidCurrency;
 }
