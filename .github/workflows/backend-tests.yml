@@ -1,0 +1,40 @@
+name: Backend tests
+
+# Тесты должны пройти до merges в main; ошибка останавливает PR через защиту ветки.
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: backend-tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: ma-arving/pom.xml
+
+      # Тесты используют Testcontainers, поэтому Docker на runner обязателен.
+      - name: Run backend tests
+        run: mvn -B -f ma-arving/pom.xml test
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: ma-arving/target/surefire-reports/**
+          if-no-files-found: ignore
