@@ -63,9 +63,9 @@
                               <q-icon :name="directionIcon(itemTicket.ticketDirection)" size="20px"/>
                               <span class="text-weight-medium">{{ directionLabel(itemTicket.ticketDirection) }}</span>
                             </div>
-                            <q-badge outline :color="itemTicket.ticketDirection === 'INCOME' ? 'positive' : 'negative'">
+                            <span class="app-direction-badge" :class="directionTextClass(itemTicket.ticketDirection)">
                               {{ directionLabel(itemTicket.ticketDirection) }}
-                            </q-badge>
+                            </span>
                           </div>
                         </q-card-section>
                         <q-list>
@@ -123,7 +123,7 @@
                         <div class="app-ticket-total">
                           <span class="text-app-muted">Итого по чеку</span>
                           <span class="app-operation-sum text-weight-bold"
-                                :class="itemTicket.ticketDirection === 'INCOME' ? 'text-positive' : 'text-negative'">
+                                :class="directionTextClass(itemTicket.ticketDirection)">
                             {{ formatSum(itemTicket.totalSum) }}
                           </span>
                         </div>
@@ -262,4 +262,7 @@ const directionIcon = (direction: string): string =>
 
 const directionClass = (direction: string): string =>
   direction === 'INCOME' ? 'app-income' : 'app-expenditure';
+
+const directionTextClass = (direction: string): string =>
+  direction === 'INCOME' ? 'app-income-text' : 'app-expenditure-text';
 </script>

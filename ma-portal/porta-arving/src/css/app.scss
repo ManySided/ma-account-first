@@ -181,10 +181,10 @@
   --app-border: #e3e8f0;
   --app-radius: 12px;
   --app-gap: 16px;
-  --app-income: #15803d;
-  --app-income-bg: #ecfdf3;
-  --app-expenditure: #b42318;
-  --app-expenditure-bg: #fef3f2;
+  --app-income: #2f6b45;
+  --app-income-bg: #edf7f0;
+  --app-expenditure: #4b5563;
+  --app-expenditure-bg: #f0f1f4;
 }
 
 .text-app-muted {
@@ -248,7 +248,7 @@
   text-decoration: line-through;
 }
 
-// Направление чека/readable sum: зелёный — доход, красный — расход.
+// Направление чека: блёклый зелёный — доход, спокойный серый — расход.
 .app-income {
   color: var(--app-income);
   background: var(--app-income-bg);
@@ -259,13 +259,38 @@
   background: var(--app-expenditure-bg);
 }
 
-.app-direction-banner {
+.app-income-text {
+  color: var(--app-income);
+}
+
+.app-expenditure-text {
+  color: var(--app-expenditure);
+}
+
+.app-direction-badge {
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app-direction-banner,
+.app-direction-toggle {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 10px 14px;
   border-radius: var(--app-radius);
   font-weight: 600;
+}
+
+.app-direction-toggle {
+  border: 1px solid var(--app-border);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
 }
 
 // Чек как бумажный документ: цветная полоса, пунктирные разделители, ровные колонки.

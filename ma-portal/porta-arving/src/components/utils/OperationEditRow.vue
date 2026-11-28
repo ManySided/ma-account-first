@@ -26,9 +26,10 @@
       <q-input
         outlined
         label="Сумма"
-        v-model="operationVariable.sum"
-        @change="emit('changeSum')"
-        type="number"
+        :model-value="sumText"
+        @update:model-value="onSumInput"
+        @blur="onSumBlur"
+        inputmode="decimal"
         input-class="text-right"
         hide-bottom-space
         :error="!isValidSum"
@@ -97,11 +98,12 @@
 </template>
 
 <script setup lang="ts">
-import {computed, ref} from 'vue';
+import {computed, ref, watch} from 'vue';
 import CategoryTreeModal from 'components/utils/CategoryTreeModal.vue';
 import {useOperationStore} from 'stores/operationStore';
 import {Operation, OperationTag} from 'src/model/dto/TicketDto';
 import {useTagStore} from 'stores/tagsStore';
+import {formatMoneyInput, normalizeMoneyInput, parseMoney} from 'src/common/formatters';
 
 defineOptions({name: 'OperationEditRow'});
 const props = defineProps<{accountId: number}>();
@@ -117,6 +119,22 @@ const showComment = ref(false);
 const showSearchLikedGroups = ref(false);
 const tagName = ref('');
 
+// Сумма вводится текстом: "1.234,56" и "1234.56" дают одно и то же число.
+const sumText = ref(formatMoneyInput(operationVariable.value.sum));
+watch(() => operationVariable.value.sum, (value) => {
+  if (parseMoney(sumText.value) !== Number(value))
+    sumText.value = formatMoneyInput(value);
+});
+const onSumInput = (value: string | number | null) => {
+  const raw = String(value ?? '');
+  sumText.value = normalizeMoneyInput(raw);
+  operationVariable.value.sum = parseMoney(raw) ?? 0;
+  emit('changeSum');
+};
+const onSumBlur = () => {
+  sumText.value = formatMoneyInput(operationVariable.value.sum);
+};
+
 const changeShowComment = () => {
   showComment.value = !showComment.value;
 };
@@ -130,7 +148,7 @@ const searchAndShowVariants = () => {
   showSearchLikedGroups.value = true;
 };
 
-// Временные теги идут первыми, затем загруженные; duplicates по имени не попадают в список.
+// Временные теги идут первыми, затем загруженные; дубликаты по имени не попадают в список.
 const filteredTags = computed<OperationTag[]>(() => {
   const all = [...tagStore.getTempTags, ...tagStore.getTags];
   const unique = new Map<string, OperationTag>();

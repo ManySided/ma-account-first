@@ -11,26 +11,20 @@
             <div class="col-md-2 col-12">
               <date-field v-model:date-variable="thisTicket.date" field-name="Дата чека" can-change/>
             </div>
-            <div class="col-md-2 col-12">
-              <div class="app-direction-banner full-height" :class="isIncome ? 'app-income' : 'app-expenditure'">
+            <div class="col-md-3 col-12">
+              <button
+                type="button"
+                class="app-direction-toggle full-width full-height"
+                :class="isIncome ? 'app-income' : 'app-expenditure'"
+                @click="toggleDirection"
+              >
                 <q-icon :name="isIncome ? 'arrow_circle_up' : 'arrow_circle_down'" size="20px"/>
                 <span>{{ isIncome ? 'Доход' : 'Расход' }}</span>
-              </div>
+                <q-icon name="swap_horiz" size="16px"/>
+                <q-tooltip>Нажмите, чтобы сменить направление</q-tooltip>
+              </button>
             </div>
-            <div class="col-md-2 col-12">
-              <q-select
-                v-model="thisTicket.ticketDirection"
-                :options="ticketDirection"
-                option-value="value"
-                option-label="label"
-                label="Направление чека"
-                emit-value
-                map-options
-                outlined
-                hide-bottom-space
-              />
-            </div>
-            <div class="col-md-2 col-12">
+            <div class="col-md-3 col-12">
               <q-item class="app-date-field rounded-borders full-height">
                 <q-item-section>
                   <q-item-label caption class="text-app-muted">Итого</q-item-label>
@@ -88,7 +82,7 @@ import DateField from 'components/utils/DateField.vue';
 import OperationEditRow from 'components/utils/OperationEditRow.vue';
 import {nowServerDate} from 'src/common/dateUtils';
 import {formatSum, notifyValidationError} from 'src/common/formatters';
-import Ticket, {isValidTicket, ticketDirection} from 'src/model/dto/TicketDto';
+import Ticket, {isValidTicket} from 'src/model/dto/TicketDto';
 import {useTicketStore} from 'stores/ticketStore';
 import {useStuffStore} from 'stores/stuffStore';
 import {useTagStore} from 'stores/tagsStore';
@@ -119,6 +113,10 @@ const thisTicket = ref({
 } as Ticket);
 
 const isIncome = computed(() => thisTicket.value.ticketDirection === 'INCOME');
+
+const toggleDirection = () => {
+  thisTicket.value.ticketDirection = isIncome.value ? 'EXPENDITURE' : 'INCOME';
+};
 
 const addOperation = () => {
   thisTicket.value.operations.push({
