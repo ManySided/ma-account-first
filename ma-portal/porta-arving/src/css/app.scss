@@ -244,6 +244,11 @@
   min-height: 200px;
 }
 
+// Широкая таблица отчёта прокручивается по горизонтали, не ломая сетку страницы.
+.app-report-table-wrap {
+  overflow-x: auto;
+}
+
 .app-deleted-account {
   text-decoration: line-through;
 }

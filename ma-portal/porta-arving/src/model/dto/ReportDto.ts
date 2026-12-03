@@ -1,0 +1,64 @@
+import {Category} from 'src/model/dto/TicketDto';
+
+export type ReportDiscreteness = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
+export type ReportTicketDirection = 'INCOME' | 'EXPENDITURE';
+
+export interface ReportRequest {
+  accountId: number
+  discreteness: ReportDiscreteness
+  ticketDirection?: ReportTicketDirection | null
+  periodBegin: string
+  periodEnd: string
+  categoryIds?: number[]
+  tagIds?: number[]
+}
+
+export interface ReportCellSum {
+  id?: number | null
+  name: string
+  sum: number
+  tags: ReportCellSum[]
+}
+
+export interface ReportCell {
+  cellOrder: number
+  totalSum: number
+  sums: ReportCellSum[]
+}
+
+export interface ReportRowTitle {
+  category: Category
+  subCategories: Category[]
+  categoryOrder?: number[]
+}
+
+export interface ReportRow {
+  rowTitle: ReportRowTitle
+  rowTotal: number
+  cells: ReportCell[]
+}
+
+export interface ReportCellTotal {
+  order: number
+  start: string
+  end: string
+  totalAmount: number
+}
+
+export interface ReportResponse {
+  request: ReportRequest
+  rows: ReportRow[]
+  cellTotals: ReportCellTotal[]
+}
+
+export const reportDiscretenessOptions = [
+  {value: 'DAY', label: 'День'},
+  {value: 'WEEK', label: 'Неделя'},
+  {value: 'MONTH', label: 'Месяц'},
+  {value: 'YEAR', label: 'Год'}
+];
+
+export const reportDirectionOptions = [
+  {value: 'INCOME', label: 'Доход'},
+  {value: 'EXPENDITURE', label: 'Расход'}
+];

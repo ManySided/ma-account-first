@@ -42,6 +42,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('pages/debt/DebtListPage.vue'),
       },
       {
+        path: 'reports',
+        name: 'reports',
+        component: () => import('pages/report/ReportPage.vue'),
+      },
+      {
         path: 'debt/:debtId',
         name: 'debtEdit',
         component: () => import('pages/debt/DebtEditPage.vue'),

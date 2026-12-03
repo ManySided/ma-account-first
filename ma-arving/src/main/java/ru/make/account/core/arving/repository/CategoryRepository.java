@@ -15,6 +15,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     List<Category> findByAccountIdAndFlagActivityTrueOrderByName(Long accountId);
 
+    List<Category> findByAccountIdOrderByName(Long accountId);
+
     List<Category> findByParentAndFlagActivityTrueOrderByName(Long parent);
 
     List<Category> findByAccountIdAndNameAndStuffFlagFalseAndFlagActivityTrue(Long accountId, String name);
