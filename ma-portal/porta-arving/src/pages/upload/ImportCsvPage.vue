@@ -46,11 +46,11 @@
 
           <q-card-section>
             <div class="text-body2 q-mb-sm">
-              <strong>Файл должен содержать массив объектов со следующими полями:</strong>
+              <strong>Файл должен содержать записи CSV со следующими полями:</strong>
             </div>
 
-            <div class="bg-grey-1 q-pa-md" style="border-radius: 8px">
-            <pre class="text-caption" style="margin: 0; white-space: pre-wrap;">
+            <div class="bg-grey-1 q-pa-md app-code-block">
+            <pre class="text-caption">
               1. Дата операции;
               2. Сумма Расхода;
               3. Сумма Дохода;
@@ -63,26 +63,26 @@
 
             <div class="text-body2 q-mt-md">
               <strong>Требования к полям:</strong>
-              <ul class="q-mt-sm" style="margin-left: 20px">
+              <ul class="q-mt-sm q-ml-md">
                 <li>Поле <code>Дата операции</code> - дата должна быть формата ДД.ММ.ГГГГ</li>
-                <li>Сумма расхода/дохода заполеняется в зависимости от вида операции</li>
+                <li>Сумма расхода/дохода заполняется в зависимости от вида операции</li>
                 <li>Поле <code>Название операции</code> - заполняется в свободной форме (обязательное)</li>
                 <li>Поле <code>Комментарий операции</code> - заполняется в свободной форме (необязательное)</li>
                 <li>Поле <code>Название Категории</code> - поле будет искаться в справочнике категорий, должно быть уже
                   создано (обязательное)
                 </li>
-                <li>Поле <code>Название Категории</code> - поле будет искаться в справочнике тегов (необязательное)</li>
+                <li>Поле <code>Название Тега</code> - поле будет искаться в справочнике тегов (необязательное)</li>
                 <li>Поддерживаемые форматы: CSV</li>
                 <li>Разделитель должен быть символ "|"</li>
               </ul>
             </div>
 
             <!-- Дополнительный пример для CSV -->
-            <div class="bg-grey-1 q-pa-md q-mt-md" style="border-radius: 8px">
+            <div class="bg-grey-1 q-pa-md q-mt-md rounded-borders">
               <div class="text-caption">
                 <strong>Пример CSV:</strong><br>
-                29.03.2026|34400||Оплата жилья|Оставшиеся сумма|Отпуск|нижний.новгород.отпуск.2026<br>
-                30.03.2026||1200|Выйгрыш в конкурсе||Развелечения|нижний.новгород.отпуск.2026
+                29.03.2026|34400||Оплата жилья|Оставшаяся сумма|Отпуск|нижний.новгород.отпуск.2026<br>
+                30.03.2026||1200|Выигрыш в конкурсе||Развлечения|нижний.новгород.отпуск.2026
               </div>
             </div>
           </q-card-section>
@@ -105,7 +105,7 @@
         <q-card class="q-mb-md">
           <q-card-section>
             <div class="text-subtitle1">Предварительный просмотр данных</div>
-            <div class="text-caption text-grey-6">
+            <div class="text-caption text-app-muted q-mt-xs">
               Найдено записей: {{ getLengthRecords(storeImport.getModel) }}
             </div>
           </q-card-section>
@@ -116,7 +116,6 @@
               :columns="tableColumns"
               row-key="id"
               :pagination="initialPagination"
-              :loading="tableLoading"
               dense
               bordered
             >
@@ -217,7 +216,8 @@ import {computed, defineComponent, ref} from 'vue';
 import {useStuffStore} from 'stores/stuffStore';
 import {useImportStore} from 'stores/importStore';
 import UploadModel, {StructureRecord, UploadRecord} from 'src/model/dto/UploadCsv';
-import {QTableColumn} from 'quasar';
+import {date, QTableColumn} from 'quasar';
+import {formatSum} from 'src/common/formatters';
 
 export default defineComponent({
   name: 'ImportCsvPage',
@@ -230,7 +230,6 @@ export default defineComponent({
     const showFormatExample = ref(false)
     const uploading = ref(false)
     const importing = ref(false)
-    const tableLoading = ref(false)
     const tableColumns = computed<QTableColumn<UploadRecord>[]>(() => [
       {
         name: 'date',
@@ -283,7 +282,7 @@ export default defineComponent({
     ])
     // Параметры пагинации таблицы
     const initialPagination = {
-      sortBy: 'id',
+      sortBy: 'date',
       descending: false,
       page: 1,
       rowsPerPage: 10
@@ -293,9 +292,13 @@ export default defineComponent({
 
     // Загрузка файла на сервер
     const uploadFile = async () => {
-      if (fileModel.value) {
-        storeImport.prepareCsv(storeStuff.getAccountId, fileModel.value)
-        return
+      if (!fileModel.value)
+        return;
+      uploading.value = true;
+      try {
+        await storeImport.prepareCsv(storeStuff.getAccountId, fileModel.value);
+      } finally {
+        uploading.value = false;
       }
     };
     // Переключение показа примера формата
@@ -304,26 +307,21 @@ export default defineComponent({
     };
     // Импорт данных
     const importData = async () => {
-      storeImport.importCsv()
-    };
-    // Форматирование даты
-    const formatDate = (date: string) => {
-      if (!date) return '—'
+      importing.value = true;
       try {
-        return new Date(date).toLocaleDateString('ru-RU', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric'
-        })
-      } catch {
-        return date
+        await storeImport.importCsv();
+      } finally {
+        importing.value = false;
       }
-    }
-    // Форматирование суммы
-    const formatSum = (sum: number) => {
-      if (sum)
-        return sum.toLocaleString();
-      return '0';
+    };
+    // Дата в CSV приходит в формате ДД.ММ.ГГГГ; new Date() не надёжно её парсит.
+    const formatDate = (value: string) => {
+      if (!value)
+        return '—';
+      const parsed = date.extractDate(value, 'DD.MM.YYYY');
+      if (!(parsed instanceof Date) || Number.isNaN(parsed.getTime()))
+        return value;
+      return date.formatDate(parsed, 'DD.MM.YYYY');
     }
     // Определение класса для StructureRecord
     const getStructureRecordClass = (record: StructureRecord) => {
@@ -341,12 +339,11 @@ export default defineComponent({
     }
     // Получение класса для суммы в зависимости от направления
     const getSumClass = (record: UploadRecord) => {
-      if (record.ticketDirection === 'EXPENDITURE') {
-        return 'text-expense' // Расход - мягкий синий
-      } else if (record.ticketDirection === 'INCOME') {
-        return 'text-income' // Доход - мягкий зеленый
-      }
-      return '' // По умолчанию без цвета
+      if (record.ticketDirection === 'EXPENDITURE')
+        return 'text-primary text-weight-medium';
+      if (record.ticketDirection === 'INCOME')
+        return 'text-positive text-weight-medium';
+      return '';
     }
 
     return {
@@ -355,7 +352,6 @@ export default defineComponent({
       uploading,
       showFormatExample,
       importing,
-      tableLoading,
       tableColumns,
       initialPagination,
       uploadFile,
@@ -370,56 +366,3 @@ export default defineComponent({
   }
 })
 </script>
-
-<style scoped>
-/* Цвета для суммы */
-.text-expense {
-  color: #2196f3; /* Мягкий синий для расходов */
-  font-weight: 500;
-}
-
-.text-income {
-  color: #4caf50; /* Приятный зеленый для доходов */
-  font-weight: 500;
-}
-
-/* Цвета для структуры */
-.text-positive-weight {
-  color: #4caf50;
-  font-weight: 500;
-}
-
-.text-negative-weight {
-  color: #f44336;
-  font-weight: 500;
-}
-
-.text-grey-5 {
-  color: #9e9e9e;
-}
-
-.bg-yellow-1 {
-  background-color: #fff9c4;
-}
-
-pre {
-  overflow-x: auto;
-  background: #f5f5f5;
-  padding: 12px;
-  border-radius: 4px;
-  font-family: 'Courier New', monospace;
-  font-size: 12px;
-  margin: 0;
-}
-
-ul {
-  margin-left: 0;
-  padding-left: 20px;
-}
-
-.ellipsis {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-</style>

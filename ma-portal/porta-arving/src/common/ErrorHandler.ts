@@ -2,26 +2,24 @@ import {AxiosError} from 'axios';
 import {Notify} from 'quasar';
 
 type ErrorBack = {
-  error: string,
-  timestamp: Date
-}
+  error?: string;
+  errors?: string[];
+};
 
-export function handleError(errorData: AxiosError) {
-  let errorMsg = 'Ошибка выполнения операции'
-  if (errorData.response) {
-    const errorResponse = errorData.response;
+// Бэкенд возвращает либо {error}, либо {errors: [...]}; сырые axios-сообщения пользователю не показываем.
+export function handleError(errorData: AxiosError): void {
+  let errorMsg = 'Ошибка выполнения операции';
+  const data = errorData?.response?.data as ErrorBack | undefined;
 
-    if (errorResponse.data) {
-      const errorMessage = errorResponse.data as ErrorBack
-      if (errorMessage.error)
-        errorMsg = 'Ошибка: ' + errorMessage.error;
-    }
-  }
+  if (data?.error)
+    errorMsg = 'Ошибка: ' + data.error;
+  else if (data?.errors?.length)
+    errorMsg = 'Ошибка: ' + data.errors.join('; ');
 
   Notify.create({
     color: 'negative',
     position: 'top',
     message: errorMsg,
     icon: 'report_problem'
-  })
+  });
 }

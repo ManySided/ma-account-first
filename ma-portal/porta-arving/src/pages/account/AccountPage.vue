@@ -1,8 +1,8 @@
 <template>
   <q-page>
-    <div class="q-pa-md example-row-equal-width">
+    <div class="q-pa-md">
       <div class="row justify-center">
-        <div class="col-md-8" style="padding-left: 5px">
+        <div class="col-md-8 col-12">
           <q-card flat bordered>
             <q-card-section>
               <div class="q-gutter-y-md column">
@@ -12,13 +12,13 @@
                   label="Название"
                   hide-bottom-space
                   :error="!isValidFieldName"
-                  error-message="Название должно быть заполнено"/>
+                  error-message="Поле «Название» должно быть заполнено"/>
                 <q-input outlined v-model="thisAccount.comment" type="textarea" label="Комментарий"/>
                 <q-input outlined v-model="thisAccount.startSum"
                          type="number"
                          min="0"
                          :error="!isValidFieldStartSum"
-                         error-message="Начальная сумма должна быть заполнена"
+                         error-message="Поле «Начальная сумма» должно быть заполнено"
                          hide-bottom-space
                          readonly
                          label="Начальная сумма"/>
@@ -29,17 +29,16 @@
                 <q-select outlined
                           v-model="thisAccount.currency"
                           :options="storeDict.currency"
-                          option-value="id"
                           option-label="name"
-                          emit-value
                           hide-bottom-space
                           :error="!isValidFieldCurrency"
-                          error-message="Валюта должна быть указана"
+                          error-message="Поле «Валюта» должно быть заполнено"
                           label="Валюта"/>
-                <custom-field-date-time
+                <date-field
                   v-model:dateVariable="thisAccount.created"
                   field-name="Дата создания"
-                  can-change/>
+                  can-change
+                  with-time/>
               </div>
             </q-card-section>
 
@@ -54,31 +53,23 @@
       </div>
     </div>
 
-    <q-dialog v-model="showDialogSave" persistent>
-      <q-card style="width: 700px; max-width: 80vw;">
-        <q-card-section class="row items-center">
-          <q-avatar icon="info" color="primary" text-color="white"/>
-          <span class="q-ml-sm">Сохранить счёт <b>{{ thisAccount.name }}</b>?</span>
+    <q-dialog v-model="showDialogSave" persistent backdrop-filter="blur(4px)">
+      <q-card class="app-dialog-card">
+        <dialog-header title="Сохранение счёта"/>
+        <q-card-section>
+          Сохранить счёт «{{ thisAccount.name }}»?
         </q-card-section>
-
-        <q-card-actions align="right">
-          <q-btn flat label="Сохранить" color="primary" @click="saveAccount" v-close-popup/>
-          <q-btn flat label="Отмена" color="primary" v-close-popup/>
-        </q-card-actions>
+        <form-actions confirm-label="Сохранить" @confirm="saveAccount"/>
       </q-card>
     </q-dialog>
 
-    <q-dialog v-model="showDialogRemove" persistent>
-      <q-card style="width: 700px; max-width: 80vw;">
-        <q-card-section class="row items-center">
-          <q-avatar icon="delete" color="primary" text-color="white"/>
-          <span class="q-ml-sm">Удалить счёт <b>{{ thisAccount.name }}</b>?</span>
+    <q-dialog v-model="showDialogRemove" persistent backdrop-filter="blur(4px)">
+      <q-card class="app-dialog-card">
+        <dialog-header title="Удаление счёта"/>
+        <q-card-section>
+          Удалить счёт «{{ thisAccount.name }}»?
         </q-card-section>
-
-        <q-card-actions align="right">
-          <q-btn flat label="Удалить" color="primary" @click="removeAccount" v-close-popup/>
-          <q-btn flat label="Отмена" color="primary" v-close-popup/>
-        </q-card-actions>
+        <form-actions confirm-label="Удалить" danger @confirm="removeAccount"/>
       </q-card>
     </q-dialog>
   </q-page>
@@ -89,16 +80,17 @@ import {computed, defineComponent, ref} from 'vue';
 import {useDictionaryStore} from 'stores/dictStore';
 import {useAccountStore} from 'stores/accountStore';
 import Account from 'src/model/dto/AccountDto';
-import CustomFieldDateTime from 'components/utils/CustomFieldDateTime.vue';
-import {date, Notify} from 'quasar';
+import DateField from 'components/utils/DateField.vue';
+import {nowServerDateTime} from 'src/common/dateUtils';
+import {notifyValidationError} from 'src/common/formatters';
 import {useStuffStore} from 'stores/stuffStore';
-
-// init variable
-const now = date.formatDate(Date.now(), 'YYYY-MM-DDTHH:mm:ss');
+import {useRouter} from 'vue-router';
+import DialogHeader from 'components/common/DialogHeader.vue';
+import FormActions from 'components/common/FormActions.vue';
 
 export default defineComponent({
   name: 'AccountPage',
-  components: {CustomFieldDateTime},
+  components: {DateField, DialogHeader, FormActions},
   setup() {
     // init store
     const storeStuff = useStuffStore();
@@ -111,7 +103,7 @@ export default defineComponent({
       comment: '',
       startSum: 0,
       currentSum: 0,
-      created: now,
+      created: nowServerDateTime(),
       actual: true
     } as Account);
 
@@ -119,7 +111,7 @@ export default defineComponent({
     const showDialogRemove = ref(false);
     // validate parameters
     const isValidFieldName = computed(() => thisAccount.value && thisAccount.value.name && thisAccount.value.name.length > 0)
-    const isValidFieldStartSum = computed(() => thisAccount.value && thisAccount.value.startSum > 0)
+    const isValidFieldStartSum = computed(() => thisAccount.value && thisAccount.value.startSum >= 0)
     const isValidFieldCurrency = computed(() => thisAccount.value && !!thisAccount.value.currency)
 
     const catchResponse = (response: Account) => {
@@ -142,7 +134,7 @@ export default defineComponent({
         comment: '',
         startSum: 0,
         currentSum: 0,
-        created: date.formatDate(Date.now(), 'YYYY-MM-DDTHH:mm:ss'),
+        created: nowServerDateTime(),
         actual: true
       } as Account;
     }
@@ -152,24 +144,30 @@ export default defineComponent({
         // открыть окно
         showDialogSave.value = true
       } else {
-        // сообщить о незаполненных полях
-        Notify.create({
-          color: 'negative',
-          position: 'top',
-          message: 'Валидация формы не пройдена',
-          icon: 'report_problem'
-        })
+        notifyValidationError();
       }
     }
     const removeDialog = () => {
       showDialogRemove.value = true
     }
+    const router = useRouter();
     const saveAccount = () => {
-      storeAccount.saveAccount(thisAccount.value)
+      storeAccount.saveAccount(thisAccount.value, () => {
+        showDialogSave.value = false;
+        storeStuff.actionUpdateAccountData(true);
+      });
     }
-    const removeAccount = () => {
-      storeAccount.removeAccount(thisAccount.value)
-      storeAccount.loadAccounts()
+    const removeAccount = async () => {
+      try {
+        await storeAccount.removeAccount(thisAccount.value);
+      } catch {
+        // handleError уже показал уведомление: остаёмся на странице с не удалённым счётом.
+        return;
+      }
+      showDialogRemove.value = false;
+      await storeAccount.loadAccounts();
+      newAccount();
+      await router.push({name: 'dashboard'});
     }
 
     return {
@@ -194,7 +192,3 @@ export default defineComponent({
   }
 });
 </script>
-
-<style scoped>
-
-</style>

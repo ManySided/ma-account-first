@@ -1,130 +1,102 @@
 <template>
   <q-page>
-    <div class="row" style="padding: 10px">
-      <div class="column">
-        <q-btn flat color="primary" @click="showViewCreateAccountMethod">Добавить счёт</q-btn>
+    <div class="q-pa-md">
+      <div class="row items-center justify-between q-gutter-sm q-mb-md">
+        <div class="text-h6">Мои счета</div>
+        <div class="row items-center q-gutter-sm">
+          <q-toggle v-model="showDeleteAccounts" label="Показать удалённые"/>
+          <q-btn color="primary" icon="add" label="Добавить счёт" @click="showViewCreateAccountMethod"/>
+        </div>
       </div>
-      <div class="column">
-        <q-toggle v-model="showDeleteAccounts" label="показать удалённые"/>
-      </div>
-    </div>
-    <div class="row justify-center">
-      <div v-for="(item, index) in storeAccount.getAccounts"
-           :key="index">
-        <div class="column"
-             style="padding: 10px" v-if="item.actual || showDeleteAccounts">
-          <q-card class="my-card">
-            <q-card-section style="color: #373783; background-color: #fafafa">
-              <div :class="item.actual?'text-h6 activity-account':'text-h6 not-activity-account'">{{ item.name }}</div>
-              <div class="text-subtitle2">{{ formattedNumber(item.currentSum) }}
+
+      <div v-if="visibleAccounts.length" class="row q-col-gutter-md">
+        <div v-for="item in visibleAccounts" :key="item.id" class="col-xs-12 col-sm-6 col-md-4 col-lg-3">
+          <q-card flat bordered class="app-account-card" :class="{'app-deleted-account': !item.actual}">
+            <q-card-section>
+              <div class="row items-start justify-between q-gutter-x-sm">
+                <div class="text-subtitle1 text-weight-medium ellipsis">{{ item.name }}</div>
+              </div>
+              <div v-if="item.comment" class="text-caption text-app-muted q-mt-xs ellipsis">
+                {{ item.comment }}
+              </div>
+              <div class="text-h6 q-mt-md">
+                {{ formatSum(item.currentSum) }}
                 <q-icon :name="item.currency.symbol"/>
               </div>
             </q-card-section>
-
             <q-separator/>
-
-            <q-card-actions vertical>
-              <q-btn flat @click="$router.push({name:'tickets', params: {accountId: item.id}})">
-                Операции
-              </q-btn>
+            <q-card-actions align="right">
+              <q-btn flat color="primary" label="Операции"
+                     @click="$router.push({name: 'tickets', params: {accountId: item.id}})"/>
             </q-card-actions>
           </q-card>
         </div>
       </div>
+      <empty-state v-else icon="account_balance_wallet" text="Счета не созданы"/>
+
+      <q-dialog v-model="viewCreateAccount" persistent backdrop-filter="blur(4px)">
+        <q-card class="app-dialog-card">
+          <dialog-header title="Создание счёта"/>
+          <q-card-section>
+            <account-modal v-model:account-variable="newAccount"/>
+          </q-card-section>
+          <form-actions confirm-label="Сохранить" @confirm="createAccountMethod"/>
+        </q-card>
+      </q-dialog>
     </div>
-
-    <q-dialog
-      v-model="viewCreateAccount"
-      persistent
-      backdrop-filter="blur(4px)">
-      <q-card style="width: 700px; max-width: 80vw;">
-        <q-bar>
-          <div>Создание счёта</div>
-          <q-space/>
-          <q-btn dense flat icon="close" v-close-popup>
-            <q-tooltip class="bg-white text-primary">Close</q-tooltip>
-          </q-btn>
-        </q-bar>
-        <q-card-section>
-          <account-modal v-model:accountVariable="newAccount"/>
-        </q-card-section>
-
-        <q-card-actions align="right">
-          <q-btn flat v-close-popup>Отмена</q-btn>
-          <q-btn flat @click="createAccountMethod">Сохранить</q-btn>
-        </q-card-actions>
-      </q-card>
-    </q-dialog>
   </q-page>
 </template>
 
 <script lang="ts">
-import {defineComponent, ref} from 'vue';
+import {defineComponent, computed, ref} from 'vue';
 import {useAccountStore} from 'stores/accountStore';
 import {createEmptyAccount, isValidAccount} from 'src/model/dto/AccountDto';
 import AccountModal from 'components/utils/AccountModal.vue';
-import {Notify} from 'quasar';
+import EmptyState from 'components/common/EmptyState.vue';
+import DialogHeader from 'components/common/DialogHeader.vue';
+import FormActions from 'components/common/FormActions.vue';
+import {formatSum, notifyValidationError} from 'src/common/formatters';
 
 export default defineComponent({
   name: 'DashboardPage',
-  components: {AccountModal},
+  components: {AccountModal, EmptyState, DialogHeader, FormActions},
   setup() {
-    // init
     const storeAccount = useAccountStore();
+    storeAccount.loadAccounts();
 
-    // load data
-    storeAccount.loadAccounts()
-
-    // variable
     const showDeleteAccounts = ref(false);
     const viewCreateAccount = ref(false);
-    const newAccount = ref(createEmptyAccount())
+    const newAccount = ref(createEmptyAccount());
 
-    // methods
-    const formattedNumber = (n: number) => {
-      if (n)
-        return n.toLocaleString();
-      return '0,00';
-    }
+    // Порядок стабилен и не зависит от порядка строк, пришедших с сервера.
+    const visibleAccounts = computed(() => storeAccount.getAccounts
+      .filter((item) => item.actual || showDeleteAccounts.value)
+      .slice()
+      .sort((left, right) => (left.id ?? 0) - (right.id ?? 0)));
+
     const showViewCreateAccountMethod = () => {
       newAccount.value = createEmptyAccount();
       viewCreateAccount.value = true;
-    }
+    };
     const createAccountMethod = () => {
       if (isValidAccount(newAccount.value)) {
         viewCreateAccount.value = false;
-        storeAccount.saveAccount(
-          newAccount.value,
-          () => storeAccount.loadAccounts())
+        storeAccount.saveAccount(newAccount.value, () => storeAccount.loadAccounts());
       } else {
-        Notify.create({
-          color: 'negative',
-          position: 'top',
-          message: 'Валидация формы не пройдена',
-          icon: 'report_problem'
-        })
+        notifyValidationError();
       }
-    }
+    };
+
     return {
       storeAccount,
       showDeleteAccounts,
       viewCreateAccount,
       newAccount,
-      formattedNumber,
+      visibleAccounts,
+      formatSum,
       showViewCreateAccountMethod,
       createAccountMethod
-    }
+    };
   }
 });
 </script>
-
-<style lang="sass" scoped>
-.my-card
-  width: 500px
-
-.not-activity-account
-  text-decoration: line-through
-
-.activity-account
-  text-decoration: none
-</style>

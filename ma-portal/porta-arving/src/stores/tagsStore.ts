@@ -6,7 +6,8 @@ import {handleError} from 'src/common/ErrorHandler';
 export const useTagStore = defineStore('tag', {
   state: () => ({
     tags: [] as OperationTag[],
-    tempTags: [] as OperationTag[]
+    tempTags: [] as OperationTag[],
+    loadedAccountId: 0
   }),
 
   getters: {
@@ -17,39 +18,34 @@ export const useTagStore = defineStore('tag', {
       return state.tempTags;
     },
     getHasTempTag(state) {
-      if (state.tempTags && state.tempTags.length > 0)
-        return true;
-      return false;
+      return state.tempTags.length > 0;
     }
   },
 
   actions: {
     actionAddTempTag(tempTag: OperationTag) {
-      if (this.tempTags) {
-        const findTempTag = this.tempTags.find(e => e.name === tempTag.name);
-        if (!findTempTag)
-          this.tempTags.push(tempTag)
+      if (!tempTag.name?.trim())
+        return;
+      if (!this.tempTags.some((item) => item.name === tempTag.name))
+        this.tempTags.push(tempTag);
+    },
+
+    actionLoadTags(accountId: number, force = false): Promise<void> {
+      if (!force && this.loadedAccountId === accountId)
+        return Promise.resolve();
+      if (this.loadedAccountId !== accountId) {
+        this.tags = [];
+        this.tempTags = [];
       }
-    },
-    actionLoadTags(accountId: number) {
-      api.get('/api/service/tag/all',
-        {
-          params: {
-            request: accountId
-          }
-        })
+      return api.get('/api/service/tag/all', {params: {request: accountId}})
         .then((response) => {
-          this.tags = response.data
-          // зачистка списка временных тегов
-          response.data.forEach((item: OperationTag): void => {
-            const findTempTag = this.tempTags.find(e => e.name === item.name);
-            if (findTempTag) {
-              const tagIndex = this.tempTags.indexOf(findTempTag, 0)
-              this.tempTags.splice(tagIndex, 1)
-            }
-          })
+          this.tags = response.data;
+          // Тег, пришедший с сервера, больше не считается временным.
+          this.tempTags = this.tempTags.filter((temp) =>
+            !response.data.some((item: OperationTag) => item.name === temp.name));
+          this.loadedAccountId = accountId;
         })
-        .catch(handleError)
-    },
+        .catch(handleError);
+    }
   }
 });

@@ -1,8 +1,10 @@
 import {defineStore} from 'pinia';
 import {api} from 'boot/axios';
-import {date, Notify} from 'quasar';
+import {date} from 'quasar';
+import {handleError} from 'src/common/ErrorHandler';
+import {formatSum} from 'src/common/formatters';
 
-export const useStuffStore = defineStore('counter', {
+export const useStuffStore = defineStore('stuff', {
   state: () => ({
     accountId: 0,
     accountName: 'Текущий счёт',
@@ -10,24 +12,23 @@ export const useStuffStore = defineStore('counter', {
     accountCurrencyShortName: '',
     titlePage: '',
     showLoadState: false,
+    loadedAccountId: 0,
     ticketsFilterPeriodFrom: date.startOfDate(new Date(), 'month'),
     ticketsFilterPeriodTo: date.endOfDate(new Date(), 'month')
   }),
 
   getters: {
     getAccountId(state) {
-      return state.accountId
+      return state.accountId;
     },
     getAccountName(state) {
-      return state.accountName
+      return state.accountName;
     },
     getAccountCurrentSum(state) {
-      if (state.accountCurrentSum)
-        return state.accountCurrentSum.toLocaleString();
-      return 0.0;
+      return formatSum(state.accountCurrentSum);
     },
     getAccountCurrencyShortName(state) {
-      return state.accountCurrencyShortName
+      return state.accountCurrencyShortName;
     },
     getTitlePage(state) {
       return state.titlePage;
@@ -45,26 +46,29 @@ export const useStuffStore = defineStore('counter', {
 
   actions: {
     actionSetAccountId(id: number) {
+      if (this.accountId !== id)
+        this.loadedAccountId = 0;
       this.accountId = id;
     },
-    actionUpdateAccountData() {
-      api.get('/api/service/account/getAccountById',
-        {
-          params: {request: this.accountId}
-        }).then((response) => {
-        this.accountName = response.data.name;
-        this.accountCurrentSum = response.data.currentSum;
-        this.accountCurrencyShortName = response.data.currency.shortName;
-      })
-        .catch((error) => {
-          Notify.create({
-            color: 'negative',
-            position: 'top',
-            message: error.message,
-            icon: 'report_problem'
-          })
+
+    // Один запрос на входе в счёт; после операций, меняющих баланс, вызывается с force=true.
+    actionUpdateAccountData(force = false): Promise<void> {
+      const requestedAccountId = this.accountId;
+      if (!requestedAccountId || (!force && this.loadedAccountId === requestedAccountId))
+        return Promise.resolve();
+      return api.get('/api/service/account/getAccountById', {params: {request: requestedAccountId}})
+        .then((response) => {
+          // Пока запрос шёл, счёт могли сменить — старый ответ не должен перезаписать шапку.
+          if (this.accountId !== requestedAccountId)
+            return;
+          this.accountName = response.data.name;
+          this.accountCurrentSum = response.data.currentSum;
+          this.accountCurrencyShortName = response.data.currency?.shortName ?? '';
+          this.loadedAccountId = requestedAccountId;
         })
+        .catch(handleError);
     },
+
     actionUpdateTicketsFilterPeriodFrom(d: Date) {
       this.ticketsFilterPeriodFrom = d;
     },

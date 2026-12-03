@@ -1,35 +1,36 @@
 <template>
-  <q-input outlined label="Категория"
-           v-model="categoryVariable.name"
-           readonly
-           :error="!isValidCategory"
-           hide-bottom-space
-           @keydown.enter.prevent="showSelectCategoryView"
-           error-message="Не заполнено категории операции">
+  <q-input
+    outlined
+    label="Категория"
+    v-model="categoryVariable.name"
+    readonly
+    :error="!isValidCategory"
+    hide-bottom-space
+    error-message="Поле «Категория операции» должно быть заполнено"
+    @keydown.enter.prevent="showSelectCategoryView"
+  >
     <template v-slot:append>
-      <q-icon
-        name="format_list_bulleted"
-        :rules="[ (val: string) => val && val.length > 0 || 'Категория операции не указана']"
-        @click="showSelectCategoryView">
-      </q-icon>
+      <q-icon name="format_list_bulleted" class="cursor-pointer" @click="showSelectCategoryView"/>
     </template>
   </q-input>
 
   <q-dialog v-model="showSelectCategory">
-    <q-card style="width: 700px; height: 460px">
-      <q-card-section>
-        <q-input ref="filterRef" outlined v-model="filterRow" label="Фильтр">
+    <q-card class="app-dialog-card app-dialog-card--wide">
+      <dialog-header title="Выбор категории"/>
+      <q-card-section class="column q-gutter-y-md">
+        <q-input ref="filterRef" outlined v-model="filterRow" label="Фильтр" clearable>
           <template v-slot:append>
-            <q-icon v-if="filterRow!==''" name="clear" class="cursor-pointer" @click="resetFilter"/>
+            <q-icon name="search"/>
           </template>
         </q-input>
         <q-checkbox
           v-model="useRelevantCategory"
-          label="показывать релевантные категории"
-          @click="changeRelevantFlag"/>
+          label="Показывать релевантные категории"
+          @update:model-value="changeRelevantFlag"
+        />
       </q-card-section>
       <q-card-section>
-        <q-scroll-area style="height: 300px ">
+        <q-scroll-area class="app-dialog-scroll">
           <q-tree
             :nodes="categoryStore.getTreeCategoryRelevant"
             node-key="id"
@@ -50,81 +51,44 @@
 import {useCategoryStore} from 'stores/categoryStore';
 import {Category} from 'src/model/dto/TicketDto';
 import {computed, ref} from 'vue';
+import DialogHeader from 'components/common/DialogHeader.vue';
 
-defineOptions({
-  name: 'CategoryTreeModal'
-});
-const props = defineProps(['accountId']);
-const categoryVariable = defineModel<Category>('categoryVariable', {
-  default: {
-    name: ''
-  }
-})
-const viewName = ref('')
-const filterRow = ref('')
-const filterRef = ref<null | { focus: () => null }>(null)
-const selected = ref(null)
-const useRelevantCategory = ref(true)
-const showSelectCategory = ref(false)
+defineOptions({name: 'CategoryTreeModal'});
+const props = defineProps<{accountId: number}>();
+const categoryVariable = defineModel<Category>('categoryVariable', {default: () => ({name: ''})});
+
+const filterRow = ref('');
+const filterRef = ref<{focus: () => void} | null>(null);
+const selected = ref<number | null>(null);
+const useRelevantCategory = ref(true);
+const showSelectCategory = ref(false);
 
 const categoryStore = useCategoryStore();
+
+// Стор кэширует категории по счёту и признаку релевантности: N строк операций — не N запросов.
 if (props.accountId) {
-  console.log()
   categoryStore.actionLoadTreeCategoryRelevant(props.accountId, useRelevantCategory.value);
   categoryStore.loadCategories(props.accountId);
 }
 
-const resetFilter = () => {
-  filterRow.value = ''
-  if (filterRef.value) {
-    filterRef.value.focus;
-  }
-}
-
-const getCategoryName = (category: Category) => {
-  return category.name;
-}
-const viewCategoryName = () => {
-  if (categoryVariable.value) {
-    const categoryName = getCategoryName(categoryVariable.value as Category)
-    viewName.value = categoryName
-    return categoryName;
-  }
-  return '';
-}
-viewCategoryName()
+const changeRelevantFlag = () => {
+  categoryStore.actionLoadTreeCategoryRelevant(props.accountId, useRelevantCategory.value);
+};
 
 const setCategory = () => {
   if (selected.value) {
     const selectedCategory = categoryStore.getCategoryMap.get(selected.value);
-    if (selectedCategory) {
-      categoryVariable.value = selectedCategory;
-      viewName.value = selectedCategory.name;
-    }
+    if (selectedCategory)
+      categoryVariable.value = {...selectedCategory};
   }
   showSelectCategory.value = false;
-  viewCategoryName();
-}
-
-const changeRelevantFlag = () => {
-  console.log('event: ' + useRelevantCategory.value)
-  categoryStore.actionLoadTreeCategoryRelevant(props.accountId, useRelevantCategory.value);
-}
+};
 
 const showSelectCategoryView = () => {
-  showSelectCategory.value = true
-  if (filterRef.value)
-    filterRef.value.focus()
-}
+  showSelectCategory.value = true;
+  // Фокус после отрисовки диалога.
+  void Promise.resolve().then(() => filterRef.value?.focus());
+};
 
-const isValidCategory = computed(() => {
-  if (categoryVariable.value) {
-    return categoryVariable.value.id
-  }
-  return false;
-})
+const isValidCategory = computed(() => Boolean(categoryVariable.value?.id));
 </script>
-
-<style scoped>
-
-</style>

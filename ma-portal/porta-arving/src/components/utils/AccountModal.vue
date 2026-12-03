@@ -1,6 +1,6 @@
 <template>
     <div class="row justify-center">
-      <div class="col-md-12" style="padding-left: 5px">
+      <div class="col-12">
         <q-card flat bordered>
           <q-card-section>
             <div class="q-gutter-y-md column">
@@ -10,13 +10,13 @@
                 label="Название"
                 hide-bottom-space
                 :error="!isValidFieldName"
-                error-message="Название должно быть заполнено"/>
+                error-message="Поле «Название» должно быть заполнено"/>
               <q-input outlined v-model="accountVariable.comment" type="textarea" label="Комментарий"/>
               <q-input outlined v-model="accountVariable.startSum"
                        type="number"
                        min="0"
                        :error="!isValidFieldStartSum"
-                       error-message="Начальная сумма должна быть заполнена"
+                       error-message="Поле «Начальная сумма» должно быть заполнено"
                        hide-bottom-space
                        label="Начальная сумма"/>
               <!--<q-input outlined v-model="accountVariable.currentSum"
@@ -31,7 +31,7 @@
 
                         hide-bottom-space
                         :error="!isValidFieldCurrency"
-                        error-message="Валюта должна быть указана"
+                        error-message="Поле «Валюта» должно быть заполнено"
                         label="Валюта"/>
             </div>
           </q-card-section>

@@ -1,113 +1,63 @@
 <template>
   <q-page>
-    <div class="row" style="padding: 10px">
-      <div class="column">
-        <q-btn flat color="primary" @click="$router.push({name:'debtView'})">
-          Добавить долг
-        </q-btn>
-      </div>
-      <!--<div class="column">
-        <q-toggle label="показать удалённые"/>
-      </div>-->
+    <div class="row q-pa-md">
+      <q-btn flat color="primary" icon="add" label="Добавить долг"
+             @click="$router.push({name: 'debtView'})"/>
     </div>
 
-    <div class="row justify-center">
-      <div v-for="(item, index) in storeDebt.getDebts" :key="index">
-        <div style="padding: 5px" v-if="item.isActive && !item.deleteFlag">
-          <q-card class="my-card" flat bordered>
-            <q-item>
-              <q-linear-progress rounded size="10px" :value="progress(item)" color="secondary" class="q-mt-sm"/>
-            </q-item>
-            <q-card-section horizontal>
-              <q-card-section class="q-pt-xs">
-                <div class="text-h5 q-mt-sm q-mb-xs">{{ item.name }}</div>
-                <div class="text-caption text-grey">
-                  {{ item.description }}
-                </div>
-              </q-card-section>
-
-              <q-card-section class="col-5 flex flex-center">
-                <q-badge color="white" text-color="accent" :label="progressLabel(item)"/>
-              </q-card-section>
+    <div v-if="storeDebt.getDebts.length" class="row justify-center q-gutter-md">
+      <div v-for="item in storeDebt.getDebts" :key="item.id">
+        <q-card v-if="item.isActive && !item.deleteFlag" class="app-debt-card" flat bordered>
+          <q-item>
+            <q-linear-progress rounded size="10px" :value="progress(item)" color="primary" class="q-mt-sm"/>
+          </q-item>
+          <q-card-section horizontal>
+            <q-card-section class="q-pt-xs">
+              <div class="text-h6">{{ item.name }}</div>
+              <div class="text-caption text-app-muted q-mt-xs">{{ item.description }}</div>
             </q-card-section>
-
-            <q-separator/>
-
-            <q-card-actions>
-              <q-btn flat round icon="receipt_long"
-                     @click="$router.push({name:'debtEdit', params: {debtId: item.id}})">
-                <q-tooltip class="bg-accent">Операции по долгу
-                </q-tooltip>
-              </q-btn>
-              <add-debt v-model:debt-id="item.id" @add-event="refreshAfterAddOperation(item.id)"/>
-              <q-btn flat round icon="cancel" @click="openDeleteDebt(item)">
-                <q-tooltip class="bg-accent">Удалить долг</q-tooltip>
-              </q-btn>
-              <q-btn flat round icon="block" @click="openCloseDebt(item)">
-                <q-tooltip class="bg-accent">Закрыть долг</q-tooltip>
-              </q-btn>
-            </q-card-actions>
-          </q-card>
-        </div>
+            <q-card-section class="col-5 flex flex-center">
+              <q-badge color="white" text-color="primary" :label="progressLabel(item)"/>
+            </q-card-section>
+          </q-card-section>
+          <q-separator/>
+          <q-card-actions>
+            <q-btn flat round icon="receipt_long"
+                   @click="$router.push({name: 'debtEdit', params: {debtId: item.id}})">
+              <q-tooltip>Операции по долгу</q-tooltip>
+            </q-btn>
+            <add-debt v-model:debt-id="item.id" @add-event="refreshAfterAddOperation(item.id)"/>
+            <q-btn flat round icon="delete_outline" color="negative" @click="openDeleteDebt(item)">
+              <q-tooltip>Удалить долг</q-tooltip>
+            </q-btn>
+            <q-btn flat round icon="block" @click="openCloseDebt(item)">
+              <q-tooltip>Закрыть долг</q-tooltip>
+            </q-btn>
+          </q-card-actions>
+        </q-card>
       </div>
     </div>
+    <empty-state v-else icon="account_balance" text="Долги не найдены"/>
 
-    <!-- модальное окно удаления долга -->
-    <q-dialog
-      v-model="visibleDeleteView"
-      persistent
-      backdrop-filter="blur(4px)">
+    <q-dialog v-model="visibleDeleteView" persistent backdrop-filter="blur(4px)">
       <q-card>
-        <q-bar>
-          <div>Удаление долга</div>
-          <q-space/>
-          <q-btn dense flat icon="close" v-close-popup>
-            <q-tooltip class="bg-white text-primary">Close</q-tooltip>
-          </q-btn>
-        </q-bar>
+        <dialog-header title="Удаление долга"/>
         <q-card-section>
-          <q-card-section class="row items-center">
-            <div class="row">
-              Удалить долг "{{ currentDebt.name }}" ({{ progressLabel(currentDebt) }})?
-            </div>
-          </q-card-section>
+          Удалить долг «{{ currentDebt.name }}» ({{ progressLabel(currentDebt) }})?
         </q-card-section>
-
-        <q-card-actions align="right">
-          <q-btn flat label="Отмена" v-close-popup @click="visibleDeleteView=false"/>
-          <q-btn flat label="Удалить" v-close-popup @click="deleteDebt"/>
-        </q-card-actions>
+        <form-actions confirm-label="Удалить" danger @confirm="deleteDebt"/>
       </q-card>
     </q-dialog>
 
-    <!-- модальное окно закрытия долга -->
-    <q-dialog
-      v-model="visibleCloseView"
-      persistent
-      backdrop-filter="blur(4px)">
+    <q-dialog v-model="visibleCloseView" persistent backdrop-filter="blur(4px)">
       <q-card>
-        <q-bar>
-          <div>Закрытие долга</div>
-          <q-space/>
-          <q-btn dense flat icon="close" v-close-popup>
-            <q-tooltip class="bg-white text-primary">Close</q-tooltip>
-          </q-btn>
-        </q-bar>
+        <dialog-header title="Закрытие долга"/>
         <q-card-section>
-          <q-card-section class="row items-center">
-            <div class="row">
-              Закрыть долг "{{ currentDebt.name }}" ({{ progressLabel(currentDebt) }})?
-            </div>
-          </q-card-section>
+          Закрыть долг «{{ currentDebt.name }}» ({{ progressLabel(currentDebt) }})?
         </q-card-section>
-
-        <q-card-actions align="right">
-          <q-btn flat label="Отмена" v-close-popup @click="visibleCloseView=false"/>
-          <q-btn flat label="Закрыть" v-close-popup @click="closeDebt"/>
-        </q-card-actions>
+        <form-actions confirm-label="Закрыть" @confirm="closeDebt"/>
       </q-card>
     </q-dialog>
-
   </q-page>
 </template>
 
@@ -117,88 +67,70 @@ import {useStuffStore} from 'stores/stuffStore';
 import {useDebtStore} from 'stores/debtStore';
 import {createEmptyDebt, Debt} from 'src/model/dto/DebtDto';
 import AddDebt from 'components/utils/debt/AddDebt.vue';
+import DialogHeader from 'components/common/DialogHeader.vue';
+import FormActions from 'components/common/FormActions.vue';
+import EmptyState from 'components/common/EmptyState.vue';
+import {formatSum} from 'src/common/formatters';
 
 export default defineComponent({
-  name: 'TicketListPage',
-  components: AddDebt,
+  name: 'DebtListPage',
+  components: {AddDebt, DialogHeader, FormActions, EmptyState},
   setup() {
-    // store
     const storeStuff = useStuffStore();
     const storeDebt = useDebtStore();
-    // init
-    const windowWidth = ref(window.innerWidth)
-    const windowHeight = ref(window.innerHeight)
+    const accountId = storeStuff.getAccountId;
     storeStuff.actionUpdateTitlePage('Долги');
+    storeDebt.actionDebtList(accountId);
 
-    // load data
-    storeDebt.actionDebtList(storeStuff.getAccountId)
+    const currentDebt = ref(createEmptyDebt());
+    const visibleDeleteView = ref(false);
+    const visibleCloseView = ref(false);
 
-    // variable
-    const currentDebt = ref(createEmptyDebt())
-    const visibleDeleteView = ref(false)
-    const visibleCloseView = ref(false)
-
-    // methods
-    const formattedNumber = (n: number) => {
-      if (n)
-        return n.toLocaleString();
-      return '0,00';
-    }
     const progress = (debt: Debt) => {
-      return debt.sumDebtCurrent / debt.sumDebt
-    }
-    const progressLabel = (debt: Debt) => {
-      return formattedNumber(debt.sumDebtCurrent) + ' / ' + formattedNumber(debt.sumDebt)
-        + ' ' + storeStuff.getAccountCurrencyShortName
-    }
+      if (!debt.sumDebt)
+        return 0;
+      return Math.min(1, Math.max(0, debt.sumDebtCurrent / debt.sumDebt));
+    };
+    const progressLabel = (debt: Debt) =>
+      `${formatSum(debt.sumDebtCurrent)} / ${formatSum(debt.sumDebt)} ${storeStuff.getAccountCurrencyShortName}`;
+
+    // После мутаций перезагружаем список и баланс с сервера, а не тянем закрытый долг отдельным GET.
+    const refreshDebts = () => {
+      storeDebt.actionDebtList(accountId);
+      storeStuff.actionUpdateAccountData(true);
+    };
     const refreshAfterAddOperation = (debtId: number | undefined) => {
       if (debtId)
-        storeDebt.actionUpdateDebt(debtId)
-    }
+        storeDebt.actionUpdateDebt(debtId);
+      storeStuff.actionUpdateAccountData(true);
+    };
     const openCloseDebt = (debt: Debt) => {
-      currentDebt.value = debt
-      visibleCloseView.value = true
-    }
+      currentDebt.value = debt;
+      visibleCloseView.value = true;
+    };
     const openDeleteDebt = (debt: Debt) => {
-      currentDebt.value = debt
-      visibleDeleteView.value = true
-    }
+      currentDebt.value = debt;
+      visibleDeleteView.value = true;
+    };
     const closeDebt = () => {
-      storeDebt.actionCloseDebt(
-        currentDebt.value.id,
-        () => {
-          if (currentDebt.value.id) {
-            storeDebt.actionUpdateDebt(currentDebt.value.id)
-            storeStuff.actionUpdateAccountData();
-            visibleCloseView.value = false
-          }
-        })
-    }
+      storeDebt.actionCloseDebt(currentDebt.value.id, () => {
+        visibleCloseView.value = false;
+        refreshDebts();
+      });
+    };
     const deleteDebt = () => {
-      storeDebt.actionDeleteDebt(
-        currentDebt.value.id,
-        () => {
-          if (currentDebt.value.id) {
-            storeDebt.actionUpdateDebt(currentDebt.value.id)
-            storeStuff.actionUpdateAccountData();
-            visibleDeleteView.value = false
-          }
-        })
-    }
+      storeDebt.actionDeleteDebt(currentDebt.value.id, () => {
+        visibleDeleteView.value = false;
+        refreshDebts();
+      });
+    };
 
     return {
-      // store
       storeStuff,
       storeDebt,
-      // init
-      windowWidth,
-      windowHeight,
-      // variable
       currentDebt,
       visibleDeleteView,
       visibleCloseView,
-      // methods
-      formattedNumber,
       progress,
       progressLabel,
       refreshAfterAddOperation,
@@ -206,17 +138,7 @@ export default defineComponent({
       closeDebt,
       openDeleteDebt,
       deleteDebt
-    }
+    };
   }
-})
-
+});
 </script>
-
-<style lang="sass" scoped>
-.my-card
-  width: 350px
-
-.card-style
-  color: #373783
-  background-color: #fafafa
-</style>

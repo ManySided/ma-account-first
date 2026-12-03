@@ -1,214 +1,185 @@
 <template>
+  <div class="q-gutter-y-md">
   <div class="row">
-    <div class="col-7 field-padding">
+    <div class="col-7 q-pr-xs">
       <q-input
         outlined
         label="Название"
         v-model="operationVariable.name"
         hide-bottom-space
         :error="!isValidName"
-        error-message="Не заполнено поле название операции"
+        error-message="Поле «Название операции» должно быть заполнено"
         @keydown.enter.prevent="searchAndShowVariants"
       >
         <template v-slot:append>
-          <q-icon name="chat_bubble_outline" class="cursor-pointer" @click="changeShowComment"/>
-          <q-icon name="shopping_cart" class="cursor-pointer" @click="changeShowPurchaseEdit"/>
+          <q-icon name="chat_bubble_outline" class="cursor-pointer" @click="changeShowComment">
+            <q-tooltip>Комментарий</q-tooltip>
+          </q-icon>
         </template>
       </q-input>
     </div>
 
-    <div class="col-3 field-padding">
+    <div class="col-3 q-px-xs">
       <category-tree-modal v-model:categoryVariable="operationVariable.category" :account-id="accountId"/>
     </div>
-    <div class="col-2 field-padding">
+    <div class="col-2 q-pl-xs">
       <q-input
         outlined
         label="Сумма"
-        v-model="operationVariable.sum"
-        @change="$emit('changeSum')"
-        type="number"
+        :model-value="sumText"
+        @update:model-value="onSumInput"
+        @blur="onSumBlur"
+        inputmode="decimal"
+        input-class="text-right"
         hide-bottom-space
         :error="!isValidSum"
-        error-message="Не заполнено поле суммы операции"/>
+        error-message="Поле «Сумма операции» должно быть заполнено"
+      />
     </div>
   </div>
   <div class="row" v-if="showComment">
-    <div class="col-12 field-padding">
-      <q-input
-        outlined
-        label="Комментарий"
-        autogrow
-        v-model="operationVariable.comment"
-        hide-bottom-space/>
+    <div class="col-12">
+      <q-input outlined label="Комментарий" autogrow v-model="operationVariable.comment"/>
     </div>
-    <div class="col-1"></div>
   </div>
-  <!-- Теги операции -->
-  <div class="row">
-    <q-btn flat color="primary" label="добавить тег" size="sm">
+
+  <div class="row items-center q-gutter-x-sm">
+    <q-btn flat color="primary" label="Добавить тег" size="sm">
       <q-popup-proxy>
-        <div class="q-pa-md" style="max-width: 350px">
+        <div class="q-pa-md app-tag-popup">
           <q-list>
             <q-item>
               <q-item-section>
-                <q-input v-model="tagName" label="Название тега" @keydown.enter.prevent="addTag(operationVariable)"/>
+                <q-input v-model="tagName" label="Название тега" @keydown.enter.prevent="addTag"/>
               </q-item-section>
               <q-item-section avatar>
-                <q-icon color="primary" name="add" @click="addTag(operationVariable)"/>
+                <q-icon color="primary" name="add" class="cursor-pointer" @click="addTag"/>
               </q-item-section>
             </q-item>
-            <!-- Временный список тегов. Созданные во время занесения данных -->
-            <div v-if="tagStore.getHasTempTag">
-              <div v-for="(itemGlobalTag, indexGlobalTag) in tagStore.getTempTags" :key="indexGlobalTag">
-                <q-item
-                  clickable
-                  @click="addTagByItem(operationVariable, itemGlobalTag)"
-                  v-if="isLikeTag(itemGlobalTag)">
-                  <q-item-section>#{{ itemGlobalTag.name }}</q-item-section>
-                </q-item>
-              </div>
-              <q-separator/>
-            </div>
-            <div v-for="(itemGlobalTag, indexGlobalTag) in tagStore.getTags" :key="indexGlobalTag">
-              <q-item
-                clickable
-                @click="addTagByItem(operationVariable, itemGlobalTag)"
-                v-if="isLikeTag(itemGlobalTag)">
-                <q-item-section>#{{ itemGlobalTag.name }}</q-item-section>
-              </q-item>
-            </div>
+            <q-item
+              v-for="item in filteredTags"
+              :key="item.name"
+              clickable
+              @click="addTagByItem(item)"
+            >
+              <q-item-section>#{{ item.name }}</q-item-section>
+            </q-item>
           </q-list>
         </div>
       </q-popup-proxy>
     </q-btn>
-    <div v-for="(itemTag, indexTag) in operationVariable.tags" :key="indexTag">
-      <q-chip dense
-              clickable
-              color="primary"
-              text-color="white"
-              icon-right="close"
-              @click="removeTag(operationVariable, itemTag)">
-        {{ itemTag.name }}
-      </q-chip>
-    </div>
+    <q-chip
+      v-for="itemTag in operationVariable.tags"
+      :key="itemTag.name"
+      dense
+      clickable
+      color="primary"
+      text-color="white"
+      icon-right="close"
+      @click="removeTag(itemTag)"
+    >
+      {{ itemTag.name }}
+    </q-chip>
   </div>
-  <div class="row" v-if="showPurchaseEdit">
-    <p align="center"><i>тут будет редактирование товара</i></p>
   </div>
 
-  <q-dialog v-model="showSearchLikedGroups">
-    <div class="row">
-      <q-list separator class="bg-blue-grey-3 text-black shadow-2">
-        <q-item
-          clickable
-          v-for="(itemOperation, indexOperation) in operationStore.getLikedGroups" :key="indexOperation"
-          @click="getOperationByName(itemOperation)"
-        >
-          {{ itemOperation }}
-        </q-item>
-      </q-list>
-    </div>
+  <q-dialog v-model="showSearchLikedGroups" @hide="operationStore.actionClearLikedGroups()">
+    <q-list separator class="bg-white text-dark shadow-2 app-menu-min">
+      <q-item
+        clickable
+        v-for="(itemOperation, indexOperation) in operationStore.getLikedGroups"
+        :key="indexOperation"
+        @click="getOperationByName(itemOperation)"
+      >
+        <q-item-section>{{ itemOperation }}</q-item-section>
+      </q-item>
+    </q-list>
   </q-dialog>
 </template>
 
 <script setup lang="ts">
-import {computed, ref} from 'vue';
+import {computed, ref, watch} from 'vue';
 import CategoryTreeModal from 'components/utils/CategoryTreeModal.vue';
 import {useOperationStore} from 'stores/operationStore';
 import {Operation, OperationTag} from 'src/model/dto/TicketDto';
 import {useTagStore} from 'stores/tagsStore';
+import {formatMoneyInput, normalizeMoneyInput, parseMoney} from 'src/common/formatters';
 
-defineOptions({
-  name: 'OperationEditRow',
-  components: {CategoryTreeModal},
-});
-const props = defineProps(['accountId']);
+defineOptions({name: 'OperationEditRow'});
+const props = defineProps<{accountId: number}>();
+const emit = defineEmits(['changeSum']);
 const operationVariable = defineModel<Operation>('operationVariable', {
-  default: {
-    sum: 0,
-    name: ''
-  }
-})
+  default: () => ({sum: 0, name: '', isActive: true})
+});
 
-// store
 const operationStore = useOperationStore();
 const tagStore = useTagStore();
 
-// variables
 const showComment = ref(false);
-const showPurchaseEdit = ref(false);
 const showSearchLikedGroups = ref(false);
-const tagName = ref('')
+const tagName = ref('');
 
-// methods
+// Сумма вводится текстом: "1.234,56" и "1234.56" дают одно и то же число.
+const sumText = ref(formatMoneyInput(operationVariable.value.sum));
+watch(() => operationVariable.value.sum, (value) => {
+  if (parseMoney(sumText.value) !== Number(value))
+    sumText.value = formatMoneyInput(value);
+});
+const onSumInput = (value: string | number | null) => {
+  const raw = String(value ?? '');
+  sumText.value = normalizeMoneyInput(raw);
+  operationVariable.value.sum = parseMoney(raw) ?? 0;
+  emit('changeSum');
+};
+const onSumBlur = () => {
+  sumText.value = formatMoneyInput(operationVariable.value.sum);
+};
+
 const changeShowComment = () => {
-  showComment.value = !showComment.value
-}
-const changeShowPurchaseEdit = () => {
-  showPurchaseEdit.value = !showPurchaseEdit.value
-}
+  showComment.value = !showComment.value;
+};
 const getOperationByName = (selectedName: string) => {
-  if (operationVariable.value) {
-    operationStore.actionFindLastOperationByNameAndFill(selectedName, props.accountId, operationVariable.value)
-  }
+  if (operationVariable.value)
+    operationStore.actionFindLastOperationByNameAndFill(selectedName, props.accountId, operationVariable.value);
   showSearchLikedGroups.value = false;
-}
+};
 const searchAndShowVariants = () => {
   operationStore.actionFindLikedGroups(operationVariable.value.name, props.accountId);
   showSearchLikedGroups.value = true;
-}
-const addTag = (operation: Operation) => {
-  const tag: OperationTag = {
-    name: tagName.value
-  };
-  if (operation.tags)
-    operation.tags.push(tag)
-  else {
-    operation.tags = []
-    operation.tags.push(tag)
-  }
-  tagName.value = ''
-  addTempTag(tag)
-}
-const addTagByItem = (operation: Operation, tag: OperationTag) => {
-  if (!operation.tags)
-    operation.tags = []
+};
 
-  operation.tags.push(tag)
-  tagName.value = ''
-  addTempTag(tag)
-}
-const addTempTag = (tag: OperationTag) => {
-  if (!tag.id) {
-    tagStore.actionAddTempTag(tag)
-  }
-}
-const removeTag = (operation: Operation, tag: OperationTag) => {
-  const tagIndex = operation.tags?.indexOf(tag, 0)
-  if (tagIndex || tagIndex === 0) {
-    operation.tags?.splice(tagIndex, 1)
-  }
-}
-const isLikeTag = (tag: OperationTag) => {
-  return tag.name.includes(tagName.value)
-}
-// validate
-const isValidName = computed(() => {
-  if (operationVariable.value) {
-    return operationVariable.value.name.length > 0
-  }
-  return false;
-})
-const isValidSum = computed(() => {
-  if (operationVariable.value) {
-    return operationVariable.value.sum && Number(operationVariable.value.sum) > 0
-  }
-  return false;
-})
+// Временные теги идут первыми, затем загруженные; дубликаты по имени не попадают в список.
+const filteredTags = computed<OperationTag[]>(() => {
+  const all = [...tagStore.getTempTags, ...tagStore.getTags];
+  const unique = new Map<string, OperationTag>();
+  all.forEach((tag) => {
+    if (tag.name.includes(tagName.value.trim()))
+      unique.set(tag.name, tag);
+  });
+  return [...unique.values()];
+});
+
+const addTag = () => {
+  const name = tagName.value.trim();
+  if (!name)
+    return;
+  addTagByItem({name});
+};
+const addTagByItem = (tag: OperationTag) => {
+  if (!operationVariable.value.tags)
+    operationVariable.value.tags = [];
+  if (!operationVariable.value.tags.some((item) => item.name === tag.name))
+    operationVariable.value.tags.push(tag);
+  tagName.value = '';
+  if (!tag.id)
+    tagStore.actionAddTempTag(tag);
+};
+const removeTag = (tag: OperationTag) => {
+  const tagIndex = operationVariable.value.tags?.indexOf(tag);
+  if (tagIndex !== undefined && tagIndex >= 0)
+    operationVariable.value.tags?.splice(tagIndex, 1);
+};
+
+const isValidName = computed(() => Boolean(operationVariable.value?.name?.length));
+const isValidSum = computed(() => Number(operationVariable.value?.sum) > 0);
 </script>
-
-<style lang="sass" scoped>
-.field-padding
-  padding-right: 5px
-  padding-bottom: 5px
-</style>

@@ -1,219 +1,154 @@
 <template>
   <q-page>
-    <div class="q-pa-md q-gutter-sm">
-      <div class="row">
-        <div class="col-12" style="padding-left: 5px">
-          <!-- ввод данных чека -->
-          <q-card flat bordered
-                  :style="{ background: thisTicket.ticketDirection==='EXPENDITURE'?'#fbfcfe':'#eef7f0'}">
-            <q-card-section class="q-pt-xs">
-              <!-- Секция чека -->
-              <q-btn flat color="primary" @click="leavePage">
-                <q-icon left name="arrow_back"/>
-                Вернуться
-              </q-btn>
-            </q-card-section>
-            <div class="row" style="padding-left: 5px; padding-right: 5px; padding-bottom: 5px;">
-              <div class="col-2" style="padding-right: 5px">
-                <custom-field-date fieldName="Дата чека" v-model:dateVariable="thisTicket.date" canChange/>
-              </div>
-              <div class="col-2" style="padding-right: 5px">
-                <q-select
-                  v-model="thisTicket.ticketDirection"
-                  :options="ticketOptions"
-                  :label-color="thisTicket.ticketDirection==='INCOME'?'secondary':'primary'"
-                  option-value="value"
-                  option-label="label"
-                  label="Направление чека"
-                  emit-value
-                  map-options
-                  outlined
-                  hide-bottom-space/>
-              </div>
-              <div class="col-2" style="padding-right: 5px">
-                <q-item
-                  clickable
-                  v-ripple
-                  style="border: 1px solid #c2c2c2"
-                  class="rounded-borders"
-                  :class="$q.dark.isActive ? 'bg-grey-9 text-white' : 'bg-grey-2'"
-                >
-                  <q-item-section>
-                    <q-item-label style="color: #a4a4a4; font-size: 14px">
-                      Итого
-                    </q-item-label>
-                    {{ formattedNumber(thisTicket.totalSum) }}
-                  </q-item-section>
-                </q-item>
-              </div>
-              <div class="col-2">
-
-              </div>
-              <div class="col-4 column items-end">
-                <q-btn flat
-                       @click="saveTicket"
-                       padding="md"
-                       icon="note_add"
-                       color="primary">Сохранить чек
-                </q-btn>
-              </div>
+    <div class="q-pa-md">
+      <q-card flat bordered>
+        <q-card-section class="q-pb-xs">
+          <q-btn flat color="primary" icon="arrow_back" label="Вернуться" @click="leavePage"/>
+        </q-card-section>
+        <q-separator/>
+        <q-card-section class="q-pt-md">
+          <div class="row q-col-gutter-md items-stretch">
+            <div class="col-md-2 col-12">
+              <date-field v-model:date-variable="thisTicket.date" field-name="Дата чека" can-change/>
             </div>
-            <q-separator/>
-            <q-card-section>
-              <!-- Секция операций -->
-              <q-scroll-area :style="{ height: windowHeight-250+'px', width: 100+'%' }"
-                             ref="scrollOperationRef">
-                <q-list separator>
-                  <q-item v-for="(itemOperation, indexOperation) in thisTicket.operations" :key="indexOperation">
-                    <q-item-section side top>
-                      <q-badge outline color="primary" :label="getNumberPosition(indexOperation)"/>
-                      <q-icon name="delete_outline" style="font-size: 2em" @click="removeOperation(indexOperation)"/>
-                    </q-item-section>
-
-                    <q-item-section>
-                      <operation-edit-row
-                        v-model:operationVariable="thisTicket.operations[indexOperation]"
-                        :account-id="storeStuff.getAccountId"
-                        @change-sum="refreshTotalSum"
-                      />
-                    </q-item-section>
-                  </q-item>
-                  <div class="col-2 column items-end">
-                    <q-btn flat
-                           @click="addOperation"
-                           padding="md"
-                           icon="add_circle_outline"
-                           color="secondary">Добавить операцию
-                    </q-btn>
-                  </div>
-                </q-list>
-              </q-scroll-area>
-            </q-card-section>
-          </q-card>
-        </div>
-      </div>
+            <div class="col-md-3 col-12">
+              <button
+                type="button"
+                class="app-direction-toggle full-width full-height"
+                :class="isIncome ? 'app-income' : 'app-expenditure'"
+                @click="toggleDirection"
+              >
+                <q-icon :name="isIncome ? 'arrow_circle_up' : 'arrow_circle_down'" size="20px"/>
+                <span>{{ isIncome ? 'Доход' : 'Расход' }}</span>
+                <q-icon name="swap_horiz" size="16px"/>
+                <q-tooltip>Нажмите, чтобы сменить направление</q-tooltip>
+              </button>
+            </div>
+            <div class="col-md-3 col-12">
+              <q-item class="app-date-field rounded-borders full-height">
+                <q-item-section>
+                  <q-item-label caption class="text-app-muted">Итого</q-item-label>
+                  <span class="app-operation-sum text-weight-medium">{{ formatSum(thisTicket.totalSum) }}</span>
+                </q-item-section>
+              </q-item>
+            </div>
+            <div class="col-md-4 col-12 column items-end justify-center">
+              <q-btn color="primary" icon="note_add" label="Сохранить чек" @click="saveTicket"/>
+            </div>
+          </div>
+        </q-card-section>
+        <q-separator/>
+        <q-card-section>
+          <q-scroll-area class="app-scroll-list">
+            <q-list separator>
+              <q-item v-for="(itemOperation, indexOperation) in thisTicket.operations" :key="indexOperation">
+                <q-item-section side top>
+                  <q-badge outline color="primary" :label="getNumberPosition(indexOperation)"/>
+                  <q-btn
+                    flat
+                    dense
+                    round
+                    icon="delete_outline"
+                    color="negative"
+                    :disable="thisTicket.operations.length === 1"
+                    @click="removeOperation(indexOperation)"
+                  >
+                    <q-tooltip>Удалить операцию</q-tooltip>
+                  </q-btn>
+                </q-item-section>
+                <q-item-section>
+                  <operation-edit-row
+                    v-model:operation-variable="thisTicket.operations[indexOperation]"
+                    :account-id="storeStuff.getAccountId"
+                    @change-sum="refreshTotalSum"
+                  />
+                </q-item-section>
+              </q-item>
+            </q-list>
+            <div class="row justify-end q-mt-md">
+              <q-btn flat color="primary" icon="add_circle_outline" label="Добавить операцию" @click="addOperation"/>
+            </div>
+          </q-scroll-area>
+        </q-card-section>
+      </q-card>
     </div>
   </q-page>
 </template>
 
-<script lang="ts">
-import {defineComponent, ref} from 'vue';
-import CustomFieldDate from 'components/utils/CustomFieldDate.vue';
-import OperationEditRow from 'components/utils/OperationEditRow.vue';
-import {date, Notify} from 'quasar';
-import Ticket, {isValidTicket, ticketDirection} from 'src/model/dto/TicketDto';
-import {useTicketStore} from 'stores/ticketStore';
+<script setup lang="ts">
+import {computed, ref} from 'vue';
 import {useRouter} from 'vue-router';
+import DateField from 'components/utils/DateField.vue';
+import OperationEditRow from 'components/utils/OperationEditRow.vue';
+import {nowServerDate} from 'src/common/dateUtils';
+import {formatSum, notifyValidationError} from 'src/common/formatters';
+import Ticket, {isValidTicket} from 'src/model/dto/TicketDto';
+import {useTicketStore} from 'stores/ticketStore';
 import {useStuffStore} from 'stores/stuffStore';
 import {useTagStore} from 'stores/tagsStore';
 
-export default defineComponent({
-  name: 'TicketEditPage',
-  components: {CustomFieldDate, OperationEditRow},
-  setup() {
-    // store
-    const storeTicket = useTicketStore();
-    const storeStuff = useStuffStore();
-    const storeTags = useTagStore();
-    // init
-    storeStuff.actionUpdateTitlePage('Создание чека');
-    storeTags.actionLoadTags(storeStuff.getAccountId)
-    const router = useRouter();
-    const ticketOptions = ref(ticketDirection)
-    const thisTicket = ref({
-      ticketDirection: 'EXPENDITURE',
-      date: date.formatDate(Date.now(), 'YYYY-MM-DD'),
-      accountId: storeStuff.getAccountId,
-      operations: [
-        {
-          sum: 0,
-          name: '',
-          comment: '',
-          category: {}
-        }
-      ],
-      totalSum: 0
-    } as Ticket);
-    const scrollOperationRef = ref(null)
+defineOptions({name: 'TicketEditPage'});
 
-    const windowWidth = ref(window.innerWidth)
-    const windowHeight = ref(window.innerHeight)
-    // methods
-    const formattedNumber = (n: number) => {
-      if (n)
-        return n.toLocaleString();
-      return '0';
-    }
-    const addOperation = () => {
-      thisTicket.value.operations.push({
-        sum: 0,
-        name: '',
-        comment: '',
-        category: {name: ''},
-        isActive: true
-      });
-    }
-    const getNumberPosition = (itemIndex: number) => {
-      if (itemIndex) {
-        const position = itemIndex + 1
-        if (String(position).length == 1)
-          return '0' + position;
-        return position
-      }
-      return '01'
-    }
-    const removeOperation = (operationIndex: number) => {
-      if (operationIndex) {
-        thisTicket.value.operations.splice(operationIndex, 1);
-        refreshTotalSum()
-      }
-    }
-    const refreshTotalSum = () => {
-      thisTicket.value.totalSum = thisTicket.value.operations
-        .reduce((sum, current) => Number(sum) + Number(current.sum), Number(0));
-    }
-    const saveTicket = () => {
-      if (isValidTicket(thisTicket.value)) {
-        storeTicket.actionSaveTicket(thisTicket.value, () => {
-          leavePage()
-        })
-      } else {
-        Notify.create({
-          color: 'negative',
-          position: 'top',
-          message: 'Чек заполнен некорректно ',
-          icon: 'report_problem'
-        })
-      }
-    }
-    const leavePage = () => {
-      router.push({name: 'tickets'})
-    }
+const storeTicket = useTicketStore();
+const storeStuff = useStuffStore();
+const storeTags = useTagStore();
+const router = useRouter();
 
-    return {
-      // store
-      storeStuff,
-      // variable
-      scrollOperationRef,
-      ticketOptions,
-      thisTicket,
-      windowWidth,
-      windowHeight,
-      // methods
-      formattedNumber,
-      addOperation,
-      removeOperation,
-      refreshTotalSum,
-      saveTicket,
-      getNumberPosition,
-      leavePage
+storeStuff.actionUpdateTitlePage('Создание чека');
+storeTags.actionLoadTags(storeStuff.getAccountId);
+
+const thisTicket = ref({
+  ticketDirection: 'EXPENDITURE',
+  date: nowServerDate(),
+  accountId: storeStuff.getAccountId,
+  operations: [
+    {
+      sum: 0,
+      name: '',
+      comment: '',
+      category: {}
     }
+  ],
+  totalSum: 0
+} as Ticket);
+
+const isIncome = computed(() => thisTicket.value.ticketDirection === 'INCOME');
+
+const toggleDirection = () => {
+  thisTicket.value.ticketDirection = isIncome.value ? 'EXPENDITURE' : 'INCOME';
+};
+
+const addOperation = () => {
+  thisTicket.value.operations.push({
+    sum: 0,
+    name: '',
+    comment: '',
+    category: {name: ''},
+    isActive: true
+  });
+};
+
+const getNumberPosition = (itemIndex: number): string => String(itemIndex + 1).padStart(2, '0');
+
+const removeOperation = (operationIndex: number) => {
+  thisTicket.value.operations.splice(operationIndex, 1);
+  refreshTotalSum();
+};
+
+const refreshTotalSum = () => {
+  thisTicket.value.totalSum = thisTicket.value.operations
+    .reduce((sum, current) => Number(sum) + Number(current.sum), 0);
+};
+
+const saveTicket = () => {
+  if (isValidTicket(thisTicket.value)) {
+    storeTicket.actionSaveTicket(thisTicket.value, leavePage);
+  } else {
+    notifyValidationError('Чек заполнен некорректно');
   }
-})
-</script>
+};
 
-<style lang="sass" scoped>
-.field-padding
-  padding-right: 5px
-  padding-bottom: 5px
-</style>
+const leavePage = () => {
+  void router.push({name: 'tickets'});
+};
+</script>
