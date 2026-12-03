@@ -15,7 +15,6 @@
             <q-card-section>
               <div class="row items-start justify-between q-gutter-x-sm">
                 <div class="text-subtitle1 text-weight-medium ellipsis">{{ item.name }}</div>
-                <q-badge outline color="primary">#{{ item.id }}</q-badge>
               </div>
               <div v-if="item.comment" class="text-caption text-app-muted q-mt-xs ellipsis">
                 {{ item.comment }}

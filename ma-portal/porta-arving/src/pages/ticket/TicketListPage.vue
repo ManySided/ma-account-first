@@ -63,9 +63,7 @@
                               <q-icon :name="directionIcon(itemTicket.ticketDirection)" size="20px"/>
                               <span class="text-weight-medium">{{ directionLabel(itemTicket.ticketDirection) }}</span>
                             </div>
-                            <span class="app-direction-badge" :class="directionTextClass(itemTicket.ticketDirection)">
-                              {{ directionLabel(itemTicket.ticketDirection) }}
-                            </span>
+     
                           </div>
                         </q-card-section>
                         <q-list>
@@ -100,7 +98,6 @@
                                 <q-chip
                                   v-for="(itemTag, indexTag) in itemOperation.tags"
                                   :key="indexTag"
-                                  size="sm"
                                   dense
                                   color="primary"
                                   text-color="white"
