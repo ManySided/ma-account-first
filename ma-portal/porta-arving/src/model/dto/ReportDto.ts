@@ -1,4 +1,4 @@
-import {Category} from 'src/model/dto/TicketDto';
+import {Category, OperationTag} from 'src/model/dto/TicketDto';
 
 export type ReportDiscreteness = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
 export type ReportTicketDirection = 'INCOME' | 'EXPENDITURE';
@@ -30,6 +30,7 @@ export interface ReportRowTitle {
   category: Category
   subCategories: Category[]
   categoryOrder?: number[]
+  rootIncluded?: boolean
 }
 
 export interface ReportRow {
@@ -49,6 +50,34 @@ export interface ReportResponse {
   request: ReportRequest
   rows: ReportRow[]
   cellTotals: ReportCellTotal[]
+}
+
+export interface ReportOperationsRequest {
+  accountId: number
+  periodBegin: string
+  periodEnd: string
+  categoryId?: number | null
+  uncategorized?: boolean
+  ticketDirection?: ReportTicketDirection | null
+  tagIds?: number[]
+}
+
+export interface ReportOperation {
+  id?: number
+  date: string
+  name: string
+  comment?: string | null
+  categoryId?: number | null
+  categoryName?: string | null
+  sum: number
+  tags?: OperationTag[]
+}
+
+export interface ReportOperationsResponse {
+  request: ReportOperationsRequest
+  categoryName: string
+  totalSum: number
+  operations: ReportOperation[]
 }
 
 export const reportDiscretenessOptions = [

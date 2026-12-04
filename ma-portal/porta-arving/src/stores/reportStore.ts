@@ -1,12 +1,19 @@
 import {defineStore} from 'pinia';
 import {api} from 'boot/axios';
 import {handleError} from 'src/common/ErrorHandler';
-import {ReportRequest, ReportResponse} from 'src/model/dto/ReportDto';
+import {
+  ReportOperationsRequest,
+  ReportOperationsResponse,
+  ReportRequest,
+  ReportResponse
+} from 'src/model/dto/ReportDto';
 
 export const useReportStore = defineStore('report', {
   state: () => ({
     report: null as ReportResponse | null,
-    loading: false
+    loading: false,
+    operations: null as ReportOperationsResponse | null,
+    operationsLoading: false
   }),
 
   getters: {
@@ -15,6 +22,12 @@ export const useReportStore = defineStore('report', {
     },
     isLoading(state): boolean {
       return state.loading;
+    },
+    getOperations(state): ReportOperationsResponse | null {
+      return state.operations;
+    },
+    isOperationsLoading(state): boolean {
+      return state.operationsLoading;
     }
   },
 
@@ -35,8 +48,26 @@ export const useReportStore = defineStore('report', {
         });
     },
 
+    actionLoadOperations(request: ReportOperationsRequest): Promise<ReportOperationsResponse | null> {
+      this.operationsLoading = true;
+      return api.post('/api/service/report/operations', request)
+        .then((response) => {
+          this.operations = response.data as ReportOperationsResponse;
+          return this.operations;
+        })
+        .catch((error) => {
+          this.operations = null;
+          handleError(error);
+          return null;
+        })
+        .finally(() => {
+          this.operationsLoading = false;
+        });
+    },
+
     actionClearReport() {
       this.report = null;
+      this.operations = null;
     }
   }
 });

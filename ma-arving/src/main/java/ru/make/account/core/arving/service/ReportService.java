@@ -8,20 +8,26 @@ import ru.make.account.core.arving.model.Category;
 import ru.make.account.core.arving.model.Operation;
 import ru.make.account.core.arving.model.OperationTag;
 import ru.make.account.core.arving.model.Ticket;
+import ru.make.account.core.arving.model.TicketDirectionEnum;
 import ru.make.account.core.arving.repository.CategoryRepository;
 import ru.make.account.core.arving.repository.OperationRepository;
 import ru.make.account.core.arving.repository.OperationTagRepository;
 import ru.make.account.core.arving.repository.TicketRepository;
 import ru.make.account.core.arving.web.dto.category.CategoryDto;
+import ru.make.account.core.arving.web.dto.operation.OperationTagDto;
 import ru.make.account.core.arving.web.dto.report.ReportDiscreteness;
+import ru.make.account.core.arving.web.dto.report.rq.ReportOperationsRequestDto;
 import ru.make.account.core.arving.web.dto.report.rq.ReportRequestDto;
 import ru.make.account.core.arving.web.dto.report.rs.ReportCellDto;
 import ru.make.account.core.arving.web.dto.report.rs.ReportCellSumDto;
 import ru.make.account.core.arving.web.dto.report.rs.ReportCellTotalDto;
+import ru.make.account.core.arving.web.dto.report.rs.ReportOperationDto;
+import ru.make.account.core.arving.web.dto.report.rs.ReportOperationsResponseDto;
 import ru.make.account.core.arving.web.dto.report.rs.ReportResponseDto;
 import ru.make.account.core.arving.web.dto.report.rs.ReportRowDto;
 import ru.make.account.core.arving.web.dto.report.rs.ReportRowTitleDto;
 import ru.make.account.core.arving.web.mapper.CategoryMapper;
+import ru.make.account.core.arving.web.mapper.OperationTagMapper;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -60,6 +66,7 @@ public class ReportService {
     private final OperationTagRepository operationTagRepository;
 
     private final CategoryMapper categoryMapper;
+    private final OperationTagMapper operationTagMapper;
 
     public ReportResponseDto buildReport(ReportRequestDto request) {
         log.info("формирование отчёта");
@@ -120,6 +127,74 @@ public class ReportService {
                 .build();
     }
 
+    /**
+     * Расшифровка конкретной суммы отчёта: операции выбранной категории за период ячейки.
+     */
+    public ReportOperationsResponseDto buildOperations(ReportOperationsRequestDto request) {
+        log.info("формирование расшифровки суммы отчёта");
+        validateOperationsRequest(request);
+        accountService.checkAccessToAccount(request.getAccountId());
+
+        var categories = categoryRepository.findByAccountIdOrderByName(request.getAccountId());
+        var categoryMap = categories.stream()
+                .collect(Collectors.toMap(Category::getId, Function.identity()));
+        var category = Objects.nonNull(request.getCategoryId())
+                ? categoryMap.get(request.getCategoryId())
+                : null;
+        if (Objects.nonNull(request.getCategoryId()) && Objects.isNull(category))
+            throw new ProcessException("Категория не найдена");
+        var uncategorized = Boolean.TRUE.equals(request.getUncategorized());
+
+        var requestedTagIds = Optional.ofNullable(request.getTagIds())
+                .orElseGet(Collections::emptyList)
+                .stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        var accountTagIds = operationTagRepository.findAllByAccountId(request.getAccountId()).stream()
+                .map(OperationTag::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        var selectedTagIds = requestedTagIds.stream()
+                .filter(accountTagIds::contains)
+                .collect(Collectors.toSet());
+        var tagFilterActive = !requestedTagIds.isEmpty();
+
+        var tickets = findTickets(request.getAccountId(), request.getPeriodBegin(),
+                request.getPeriodEnd(), request.getTicketDirection());
+        var ticketDates = tickets.stream()
+                .filter(ticket -> Objects.nonNull(ticket.getId()) && Objects.nonNull(ticket.getDate()))
+                .collect(Collectors.toMap(Ticket::getId, Ticket::getDate, (first, second) -> first));
+
+        var operations = findOperations(tickets).stream()
+                .filter(operation -> isOperationBelongsToOperationsRequest(operation, category, uncategorized))
+                .filter(operation -> isOperationContainsTags(operation, tagFilterActive, selectedTagIds))
+                .toList();
+
+        var totalSum = operations.stream()
+                .map(operation -> Optional.ofNullable(operation.getSum()).orElse(BigDecimal.ZERO))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        var resultOperations = operations.stream()
+                .sorted(Comparator
+                        .comparing((Operation operation) -> ticketDates.get(operation.getTicketId()),
+                                Comparator.nullsLast(LocalDate::compareTo))
+                        .thenComparing(Operation::getId, Comparator.nullsLast(Long::compareTo)))
+                .map(operation -> toReportOperation(operation, ticketDates, categoryMap))
+                .toList();
+
+        var categoryName = uncategorized
+                ? UNCATEGORIZED_NAME
+                : Objects.nonNull(category) ? category.getName() : UNCATEGORIZED_NAME;
+
+        log.info("расшифровка сформирована: операций [{}]", resultOperations.size());
+        return ReportOperationsResponseDto.builder()
+                .request(request)
+                .categoryName(categoryName)
+                .totalSum(totalSum)
+                .operations(resultOperations)
+                .build();
+    }
+
     private void validateRequest(ReportRequestDto request) {
         if (Objects.isNull(request))
             throw new ProcessException("Запрос отчёта не заполнен");
@@ -133,14 +208,36 @@ public class ReportService {
             throw new ProcessException("Начало периода не может быть позже окончания");
     }
 
+    private void validateOperationsRequest(ReportOperationsRequestDto request) {
+        if (Objects.isNull(request))
+            throw new ProcessException("Запрос расшифровки не заполнен");
+        if (Objects.isNull(request.getAccountId()))
+            throw new ProcessException("Не указан счёт");
+        if (Objects.isNull(request.getPeriodBegin()) || Objects.isNull(request.getPeriodEnd()))
+            throw new ProcessException("Не указан период расшифровки");
+        if (request.getPeriodBegin().isAfter(request.getPeriodEnd()))
+            throw new ProcessException("Начало периода не может быть позже окончания");
+        if (Objects.isNull(request.getCategoryId()) && !Boolean.TRUE.equals(request.getUncategorized()))
+            throw new ProcessException("Не указана категория расшифровки");
+        if (Objects.nonNull(request.getCategoryId()) && Boolean.TRUE.equals(request.getUncategorized()))
+            throw new ProcessException("Категория и признак 'без категории' не могут быть заданы одновременно");
+    }
+
     private List<Ticket> findTickets(ReportRequestDto request) {
-        if (Objects.isNull(request.getTicketDirection())) {
+        return findTickets(request.getAccountId(), request.getPeriodBegin(),
+                request.getPeriodEnd(), request.getTicketDirection());
+    }
+
+    private List<Ticket> findTickets(Long accountId,
+                                     LocalDate periodBegin,
+                                     LocalDate periodEnd,
+                                     TicketDirectionEnum ticketDirection) {
+        if (Objects.isNull(ticketDirection)) {
             return ticketRepository.findByAccountIdAndDateBetweenOrderByDateAsc(
-                    request.getAccountId(), request.getPeriodBegin(), request.getPeriodEnd());
+                    accountId, periodBegin, periodEnd);
         }
         return ticketRepository.findByAccountIdAndDateBetweenAndTicketDirectionOrderByDateAsc(
-                request.getAccountId(), request.getPeriodBegin(), request.getPeriodEnd(),
-                request.getTicketDirection());
+                accountId, periodBegin, periodEnd, ticketDirection);
     }
 
     private List<Operation> findOperations(List<Ticket> tickets) {
@@ -231,6 +328,14 @@ public class ReportService {
                 && includedCategoryIds.contains(operation.getCategoryId());
     }
 
+    private boolean isOperationBelongsToOperationsRequest(Operation operation,
+                                                          Category category,
+                                                          boolean uncategorized) {
+        if (uncategorized)
+            return Objects.isNull(operation.getCategoryId());
+        return Objects.equals(operation.getCategoryId(), category.getId());
+    }
+
     private boolean isOperationContainsTags(Operation operation,
                                             boolean tagFilterActive,
                                             Set<Long> selectedTagIds) {
@@ -242,6 +347,31 @@ public class ReportService {
                 .map(OperationTag::getId)
                 .filter(Objects::nonNull)
                 .anyMatch(selectedTagIds::contains);
+    }
+
+    private ReportOperationDto toReportOperation(Operation operation,
+                                                 Map<Long, LocalDate> ticketDates,
+                                                 Map<Long, Category> categoryMap) {
+        var category = Objects.isNull(operation.getCategoryId())
+                ? null
+                : categoryMap.get(operation.getCategoryId());
+        var tags = Objects.isNull(operation.getTags())
+                ? List.<OperationTagDto>of()
+                : operation.getTags().stream()
+                .sorted(Comparator.comparing(OperationTag::getName,
+                        Comparator.nullsLast(String::compareToIgnoreCase)))
+                .map(operationTagMapper::toDto)
+                .toList();
+        return ReportOperationDto.builder()
+                .id(operation.getId())
+                .date(ticketDates.get(operation.getTicketId()))
+                .name(operation.getName())
+                .comment(operation.getComment())
+                .categoryId(operation.getCategoryId())
+                .categoryName(Objects.isNull(category) ? UNCATEGORIZED_NAME : category.getName())
+                .sum(Optional.ofNullable(operation.getSum()).orElse(BigDecimal.ZERO))
+                .tags(tags)
+                .build();
     }
 
     private List<ReportPeriod> buildPeriods(LocalDate periodBegin,
@@ -370,6 +500,7 @@ public class ReportService {
                     .category(CategoryDto.builder().name(UNCATEGORIZED_NAME).build())
                     .subCategories(List.of())
                     .categoryOrder(List.of())
+                    .rootIncluded(Boolean.TRUE)
                     .build();
         }
 
@@ -383,6 +514,7 @@ public class ReportService {
                         .map(categoryMapper::toDto)
                         .toList())
                 .categoryOrder(categoryOrder)
+                .rootIncluded(rowDefinition.rootIncluded())
                 .build();
     }
 

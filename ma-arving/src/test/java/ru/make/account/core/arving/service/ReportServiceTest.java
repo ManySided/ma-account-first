@@ -15,6 +15,7 @@ import ru.make.account.core.arving.web.dto.category.CategoryDto;
 import ru.make.account.core.arving.web.dto.operation.OperationDto;
 import ru.make.account.core.arving.web.dto.operation.OperationTagDto;
 import ru.make.account.core.arving.web.dto.report.ReportDiscreteness;
+import ru.make.account.core.arving.web.dto.report.rq.ReportOperationsRequestDto;
 import ru.make.account.core.arving.web.dto.report.rq.ReportRequestDto;
 import ru.make.account.core.arving.web.dto.report.rs.ReportResponseDto;
 import ru.make.account.core.arving.web.dto.report.rs.ReportRowDto;
@@ -128,8 +129,15 @@ public class ReportServiceTest extends AbstractTestBase {
         var parentRow = parentResponse.getRows().get(0);
         assertThat(parentRow.getRowTitle().getCategory().getId()).isEqualTo(getCategoryProductsId());
         assertThat(parentRow.getRowTitle().getSubCategories()).hasSize(1);
+        assertThat(parentRow.getRowTitle().getRootIncluded()).isTrue();
         assertThat(parentRow.getRowTotal()).isEqualByComparingTo("60.00");
         assertThat(parentRow.getCells().get(0).getSums()).hasSize(2);
+        // сумма головной категории хранится отдельно от суммы подкатегории
+        assertThat(parentRow.getCells().get(0).getSums())
+                .anySatisfy(sum -> {
+                    assertThat(sum.getId()).isEqualTo(getCategoryProductsId());
+                    assertThat(sum.getSum()).isEqualByComparingTo("10.00");
+                });
 
         // выполнение: выбранная подкатегория не включает операции на родителе
         var subCategoryResponse = reportService.buildReport(ReportRequestDto.builder()
@@ -145,6 +153,8 @@ public class ReportServiceTest extends AbstractTestBase {
         var subCategoryRow = subCategoryResponse.getRows().get(0);
         assertThat(subCategoryRow.getRowTitle().getCategory().getId()).isEqualTo(getCategoryProductsId());
         assertThat(subCategoryRow.getRowTitle().getSubCategories()).hasSize(1);
+        // головная категория не выбрана — на фронте подкатегория выводится в первой колонке
+        assertThat(subCategoryRow.getRowTitle().getRootIncluded()).isFalse();
         assertThat(subCategoryRow.getRowTotal()).isEqualByComparingTo("50.00");
         assertThat(subCategoryRow.getCells().get(0).getSums()).hasSize(1);
         assertThat(subCategoryRow.getCells().get(0).getSums().get(0).getId()).isEqualTo(subCategoryId);
@@ -207,6 +217,107 @@ public class ReportServiceTest extends AbstractTestBase {
         assertThat(response.getCellTotals().get(2).getTotalAmount()).isEqualByComparingTo("30.00");
         assertThat(findRow(response, getCategoryProductsId()).getRowTotal())
                 .isEqualByComparingTo("60.00");
+    }
+
+    @Test
+    public void testBuildOperationsSuccess() {
+        // подготовка: две операции в выбранной категории, одна с тегом, и операция в другой категории
+        createTicket(LocalDate.of(2040, 7, 15), TicketDirectionEnum.EXPENDITURE,
+                operation("расшифровка с тегом", "120.50", getCategoryProductsId(), "report-detail-a"),
+                operation("расшифровка без тега", "30.00", getCategoryProductsId()));
+        createTicket(LocalDate.of(2040, 7, 20), TicketDirectionEnum.EXPENDITURE,
+                operation("другая категория", "50.00", getCategoryTransportId(), "report-detail-a"));
+        var tagA = operationTagService.getTagByName(getAccountId(), "report-detail-a");
+        assertThat(tagA).isNotNull();
+
+        // выполнение: расшифровка суммы с фильтром по тегу
+        var response = reportService.buildOperations(ReportOperationsRequestDto.builder()
+                .accountId(getAccountId())
+                .periodBegin(LocalDate.of(2040, 7, 1))
+                .periodEnd(LocalDate.of(2040, 7, 31))
+                .categoryId(getCategoryProductsId())
+                .tagIds(List.of(tagA.getId()))
+                .build());
+
+        // проверка: операция без тега не попала, дата берётся из чека
+        assertThat(response.getCategoryName()).isEqualTo("food");
+        assertThat(response.getTotalSum()).isEqualByComparingTo("120.50");
+        assertThat(response.getOperations()).hasSize(1);
+        var operation = response.getOperations().get(0);
+        assertThat(operation.getDate()).isEqualTo(LocalDate.of(2040, 7, 15));
+        assertThat(operation.getName()).isEqualTo("расшифровка с тегом");
+        assertThat(operation.getCategoryId()).isEqualTo(getCategoryProductsId());
+        assertThat(operation.getCategoryName()).isEqualTo("food");
+        assertThat(operation.getTags()).extracting(OperationTagDto::getName)
+                .containsExactly("report-detail-a");
+    }
+
+    @Test
+    public void testBuildOperationsWithoutTagFilterSuccess() {
+        // подготовка
+        createTicket(LocalDate.of(2041, 3, 5), TicketDirectionEnum.EXPENDITURE,
+                operation("расшифровка all 1", "10.00", getCategoryProductsId()),
+                operation("расшифровка all 2", "20.00", getCategoryProductsId()));
+
+        // выполнение
+        var response = reportService.buildOperations(ReportOperationsRequestDto.builder()
+                .accountId(getAccountId())
+                .periodBegin(LocalDate.of(2041, 3, 1))
+                .periodEnd(LocalDate.of(2041, 3, 31))
+                .categoryId(getCategoryProductsId())
+                .build());
+
+        // проверка: все операции категории и общий итог
+        assertThat(response.getTotalSum()).isEqualByComparingTo("30.00");
+        assertThat(response.getOperations()).hasSize(2);
+        assertThat(response.getOperations()).extracting("name")
+                .containsExactly("расшифровка all 1", "расшифровка all 2");
+    }
+
+    @Test
+    public void testBuildOperationsUncategorizedSuccess() {
+        // подготовка: операция без категории
+        createTicket(LocalDate.of(2042, 4, 10), TicketDirectionEnum.EXPENDITURE,
+                operation("без категории", "15.00", null));
+
+        // выполнение
+        var response = reportService.buildOperations(ReportOperationsRequestDto.builder()
+                .accountId(getAccountId())
+                .periodBegin(LocalDate.of(2042, 4, 1))
+                .periodEnd(LocalDate.of(2042, 4, 30))
+                .uncategorized(Boolean.TRUE)
+                .build());
+
+        // проверка
+        assertThat(response.getCategoryName()).isEqualTo("Без категории");
+        assertThat(response.getTotalSum()).isEqualByComparingTo("15.00");
+        assertThat(response.getOperations()).hasSize(1);
+        assertThat(response.getOperations().get(0).getCategoryName()).isEqualTo("Без категории");
+    }
+
+    @Test
+    public void testBuildOperationsWithoutCategory() {
+        assertThrows(ProcessException.class, () -> reportService.buildOperations(
+                ReportOperationsRequestDto.builder()
+                        .accountId(getAccountId())
+                        .periodBegin(LocalDate.of(2043, 1, 1))
+                        .periodEnd(LocalDate.of(2043, 1, 31))
+                        .build()));
+    }
+
+    @Test
+    public void testBuildOperationsAccessDenied() {
+        var accountId = getAccountId();
+        Mockito.when(securityHandler.getUserId())
+                .thenReturn(UUID.fromString("00000000-0000-0000-0000-000000000001"));
+
+        assertThrows(ProcessException.class, () -> reportService.buildOperations(
+                ReportOperationsRequestDto.builder()
+                        .accountId(accountId)
+                        .periodBegin(LocalDate.of(2044, 1, 1))
+                        .periodEnd(LocalDate.of(2044, 1, 31))
+                        .categoryId(getCategoryProductsId())
+                        .build()));
     }
 
     @Test

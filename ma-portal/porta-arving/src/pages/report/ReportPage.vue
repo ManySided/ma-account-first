@@ -98,71 +98,142 @@
                 text="Заполните параметры и нажмите «Сформировать»"
               />
               <empty-state
-                v-else-if="!report.rows.length"
+                v-else-if="!displayRows.length"
                 icon="summarize"
                 text="Операции за выбранный период не найдены"
               />
-              <div v-else class="app-report-table-wrap">
-                <q-markup-table flat bordered wrap-cells>
-                  <thead>
-                    <tr>
-                      <th class="text-left">Категория</th>
-                      <th
-                        v-for="period in report.cellTotals"
-                        :key="period.order"
-                        class="text-right"
-                      >
-                        {{ reportPeriodLabel(period) }}
-                      </th>
-                      <th class="text-right">Итого</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="(row, rowIndex) in report.rows" :key="rowIndex">
-                      <td>
-                        <div class="text-weight-medium">
-                          {{ row.rowTitle.category?.name ?? 'Без категории' }}
-                        </div>
-                        <div v-if="subCategoryNames(row)" class="text-caption text-app-muted">
-                          {{ subCategoryNames(row) }}
-                        </div>
-                      </td>
-                      <td
-                        v-for="cell in row.cells"
-                        :key="cell.cellOrder"
-                        class="text-right app-operation-sum"
-                      >
-                        {{ formatSum(cell.totalSum) }}
-                        <q-tooltip v-if="cell.sums?.length" max-width="320px">
-                          <div class="column q-gutter-y-xs">
-                            <div v-for="sum in cell.sums" :key="sum.id ?? sum.name">
-                              {{ sum.name }}: {{ formatSum(sum.sum) }}
-                            </div>
+              <template v-else>
+                <div class="app-report-table-wrap">
+                  <q-markup-table flat bordered wrap-cells>
+                    <thead>
+                      <tr>
+                        <th class="text-left">Категория</th>
+                        <th class="text-left">Подкатегория</th>
+                        <th
+                          v-for="period in report.cellTotals"
+                          :key="period.order"
+                          class="text-right"
+                        >
+                          {{ reportPeriodLabel(period) }}
+                        </th>
+                        <th class="text-right">Итого</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="row in displayRows" :key="row.key">
+                        <template v-if="row.isStandalone">
+                          <td colspan="2" class="app-report-category-cell">
+                            <span class="text-weight-medium">{{ row.categoryName }}</span>
+                          </td>
+                        </template>
+                        <template v-else>
+                          <td
+                            v-if="row.rootLabel"
+                            :rowspan="row.rootRowSpan"
+                            class="app-report-category-cell"
+                          >
+                            <span class="text-weight-medium">{{ row.rootLabel }}</span>
+                          </td>
+                          <td class="app-report-subcategory-cell">
+                            <span :class="row.isRootRow ? 'text-caption text-app-muted' : ''">
+                              {{ row.categoryLabel }}
+                            </span>
+                          </td>
+                        </template>
+                        <td
+                          v-for="cell in row.cells"
+                          :key="cell.order"
+                          class="text-right app-operation-sum"
+                          :class="trendCellClass(row, cell)"
+                        >
+                          <div class="app-report-sum-cell">
+                            <q-btn
+                              v-if="cell.tags.length"
+                              flat
+                              dense
+                              round
+                              size="xs"
+                              icon="local_offer"
+                              class="app-report-tag-btn"
+                              @click.stop="openTagBreakdown(row, cell)"
+                            >
+                              <q-tooltip>Показать суммы по тегам</q-tooltip>
+                            </q-btn>
+                            <q-icon
+                              v-if="trendOf(row, cell)"
+                              :name="trendIcon(trendOf(row, cell))"
+                              size="16px"
+                              class="app-report-trend"
+                              :class="trendClass(trendOf(row, cell))"
+                            >
+                              <q-tooltip>{{ trendTooltip(row, trendOf(row, cell)) }}</q-tooltip>
+                            </q-icon>
+                            <button
+                              type="button"
+                              class="app-report-sum-link"
+                              @click="openOperations(row, cell)"
+                            >
+                              {{ formatSum(cell.sum) }}
+                            </button>
                           </div>
-                        </q-tooltip>
-                      </td>
-                      <td class="text-right text-weight-medium app-operation-sum">
-                        {{ formatSum(row.rowTotal) }}
-                      </td>
-                    </tr>
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td class="text-weight-bold">Итого</td>
-                      <td
-                        v-for="period in report.cellTotals"
-                        :key="period.order"
-                        class="text-right text-weight-bold app-operation-sum"
-                      >
-                        {{ formatSum(period.totalAmount) }}
-                      </td>
-                      <td class="text-right text-weight-bold app-operation-sum">
-                        {{ formatSum(reportTotal) }}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </q-markup-table>
-              </div>
+                        </td>
+                        <td class="text-right text-weight-medium app-operation-sum">
+                          <div class="app-report-sum-cell">
+                            <q-btn
+                              v-if="row.totalTags.length"
+                              flat
+                              dense
+                              round
+                              size="xs"
+                              icon="local_offer"
+                              class="app-report-tag-btn"
+                              @click.stop="openTotalTagBreakdown(row)"
+                            >
+                              <q-tooltip>Показать суммы по тегам за весь период</q-tooltip>
+                            </q-btn>
+                            <button
+                              type="button"
+                              class="app-report-sum-link"
+                              @click="openTotalOperations(row)"
+                            >
+                              {{ formatSum(row.total) }}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="2" class="text-weight-bold">Итого</td>
+                        <td
+                          v-for="period in report.cellTotals"
+                          :key="period.order"
+                          class="text-right text-weight-bold app-operation-sum"
+                        >
+                          {{ formatSum(period.totalAmount) }}
+                        </td>
+                        <td class="text-right text-weight-bold app-operation-sum">
+                          {{ formatSum(reportTotal) }}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </q-markup-table>
+                </div>
+                <div class="app-report-legend q-mt-sm text-caption text-app-muted">
+                  <span class="app-report-legend-item">
+                    <q-icon name="trending_up" size="14px" class="app-report-trend--max"/>
+                    максимум
+                  </span>
+                  <span class="app-report-legend-item">
+                    <q-icon name="trending_down" size="14px" class="app-report-trend--min"/>
+                    минимум
+                  </span>
+                  <span class="app-report-legend-item">
+                    <q-icon name="drag_handle" size="14px" class="app-report-trend--avg"/>
+                    близко к среднему
+                  </span>
+                </div>
+              </template>
             </q-card-section>
           </q-card>
         </div>
@@ -196,6 +267,110 @@
         <form-actions confirm-label="Готово" @confirm="applyCategorySelection"/>
       </q-card>
     </q-dialog>
+
+    <q-dialog v-model="showTagDialog">
+      <q-card class="app-dialog-card">
+        <dialog-header title="Суммы по тегам"/>
+        <q-card-section class="q-pb-none">
+          <div class="text-subtitle2">{{ tagDialogTitle }}</div>
+          <div class="text-caption text-app-muted">{{ tagDialogSubtitle }}</div>
+        </q-card-section>
+        <q-card-section>
+          <div class="column q-gutter-y-sm">
+            <div
+              v-for="tag in tagDialogTags"
+              :key="tag.id ?? tag.name"
+              class="row items-center"
+            >
+              <div class="col">{{ tag.name }}</div>
+              <div class="col-auto app-operation-sum">{{ formatSum(tag.sum) }}</div>
+            </div>
+          </div>
+          <div class="text-caption text-app-muted q-mt-md">
+            Суммы по тегам могут пересекаться, если у операции несколько тегов.
+          </div>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat color="primary" label="Закрыть" v-close-popup/>
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <q-dialog v-model="showOperationsDialog">
+      <q-card class="app-dialog-card app-dialog-card--report-operations">
+        <dialog-header title="Операции по сумме"/>
+        <q-card-section class="q-pb-none">
+          <div class="app-report-criteria">
+            <div><span class="text-app-muted">Категория:</span> {{ operationsCategory }}</div>
+            <div><span class="text-app-muted">Период:</span> {{ operationsPeriod }}</div>
+            <div><span class="text-app-muted">Направление:</span> {{ operationsDirection }}</div>
+            <div><span class="text-app-muted">Теги:</span> {{ operationsTags }}</div>
+          </div>
+        </q-card-section>
+        <q-card-section>
+          <div v-if="operationsLoading" class="row justify-center q-pa-lg">
+            <q-spinner color="primary" size="32px"/>
+          </div>
+          <empty-state
+            v-else-if="!operations?.operations.length"
+            icon="receipt_long"
+            text="Операции не найдены"
+          />
+          <div v-else class="app-report-table-wrap">
+            <q-markup-table flat bordered wrap-cells>
+              <thead>
+                <tr>
+                  <th class="text-left">Дата</th>
+                  <th class="text-left">Название</th>
+                  <th class="text-left">Категория</th>
+                  <th class="text-right">Сумма</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="operation in operations.operations"
+                  :key="operation.id ?? `${operation.date}-${operation.name}`"
+                >
+                  <td class="text-no-wrap">{{ toViewDate(operation.date) }}</td>
+                  <td>
+                    <div>{{ operation.name }}</div>
+                    <div v-if="operation.comment" class="text-caption text-app-muted">
+                      {{ operation.comment }}
+                    </div>
+                  </td>
+                  <td>
+                    <div>{{ operation.categoryName || 'Без категории' }}</div>
+                    <div v-if="operation.tags?.length" class="app-operation-tags q-mt-xs">
+                      <q-chip
+                        v-for="tag in operation.tags"
+                        :key="tag.id ?? tag.name"
+                        dense
+                        size="sm"
+                        :style="tag.color ? `background: ${tag.color}` : undefined"
+                      >
+                        {{ tag.name }}
+                      </q-chip>
+                    </div>
+                  </td>
+                  <td class="text-right app-operation-sum">{{ formatSum(operation.sum) }}</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3" class="text-weight-bold">Итого</td>
+                  <td class="text-right text-weight-bold app-operation-sum">
+                    {{ formatSum(operations.totalSum) }}
+                  </td>
+                </tr>
+              </tfoot>
+            </q-markup-table>
+          </div>
+        </q-card-section>
+        <q-card-actions align="right">
+          <q-btn flat color="primary" label="Закрыть" v-close-popup/>
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
@@ -213,8 +388,11 @@ import {formatSum, notifyValidationError} from 'src/common/formatters';
 import {toServerDate, toViewDate} from 'src/common/dateUtils';
 import {Category} from 'src/model/dto/TicketDto';
 import {
+  ReportCell,
+  ReportCellSum,
   ReportCellTotal,
   ReportDiscreteness,
+  ReportOperationsRequest,
   ReportRequest,
   ReportRow,
   ReportTicketDirection,
@@ -223,6 +401,30 @@ import {
 } from 'src/model/dto/ReportDto';
 
 defineOptions({name: 'ReportPage'});
+
+type TrendKind = 'max' | 'min' | 'avg';
+
+interface ReportDisplayCell {
+  order: number
+  sum: number
+  tags: ReportCellSum[]
+}
+
+interface ReportDisplayRow {
+  key: string
+  rootLabel: string | null
+  rootRowSpan: number
+  categoryName: string
+  categoryLabel: string
+  categoryId: number | null
+  isRootRow: boolean
+  isStandalone: boolean
+  cells: ReportDisplayCell[]
+  total: number
+  totalTags: ReportCellSum[]
+  average: number
+  dynamics: Record<number, TrendKind>
+}
 
 const storeStuff = useStuffStore();
 const storeCategory = useCategoryStore();
@@ -251,6 +453,8 @@ const showCategoryDialog = ref(false);
 const categoryFilter = ref('');
 
 const report = computed(() => storeReport.getReport);
+const operations = computed(() => storeReport.getOperations);
+const operationsLoading = computed(() => storeReport.isOperationsLoading);
 
 // Дерево категорий уже содержит все доступные узлы — отдельный запрос справочника не нужен.
 const categoryNameMap = computed(() => {
@@ -264,6 +468,15 @@ const categoryNameMap = computed(() => {
     });
   };
   collect(storeCategory.getTreeCategory);
+  return map;
+});
+
+const tagNameMap = computed(() => {
+  const map = new Map<number, string>();
+  storeTags.getTags.forEach((tag) => {
+    if (tag.id !== undefined && tag.id !== null)
+      map.set(Number(tag.id), tag.name);
+  });
   return map;
 });
 
@@ -300,8 +513,335 @@ const reportPeriodLabel = (period: ReportCellTotal): string => {
   return `${toViewDate(period.start)} — ${toViewDate(period.end)}`;
 };
 
-const subCategoryNames = (row: ReportRow): string =>
-  (row.rowTitle.subCategories ?? []).map((item) => item.name).join(', ');
+const periodByOrder = (order: number): ReportCellTotal | undefined =>
+  report.value?.cellTotals.find((period) => period.order === order);
+
+const periodLabelByOrder = (order: number): string => {
+  const period = periodByOrder(order);
+  return period ? reportPeriodLabel(period) : '';
+};
+
+const directionLabel = (direction?: ReportTicketDirection | null): string =>
+  reportDirectionOptions.find((option) => option.value === direction)?.label
+  ?? 'Доходы и расходы';
+
+const tagNamesLabel = (tagIds?: number[]): string => {
+  if (!tagIds?.length)
+    return 'Все теги';
+  return tagIds
+    .map((id) => tagNameMap.value.get(Number(id)) ?? `#${id}`)
+    .join(', ');
+};
+
+const categoryCell = (cell: ReportCell, categoryId: number | null): ReportDisplayCell => {
+  const sumItem = (cell.sums ?? []).find((item) => (item.id ?? null) === categoryId);
+  return {
+    order: cell.cellOrder,
+    sum: Number(sumItem?.sum ?? 0),
+    tags: sumItem?.tags ?? []
+  };
+};
+
+const hasNonZero = (cells: ReportDisplayCell[]): boolean =>
+  cells.some((cell) => Number(cell.sum) !== 0);
+
+const buildDynamics = (
+  cells: ReportDisplayCell[]
+): { dynamics: Record<number, TrendKind>; average: number } => {
+  const nonzero = cells.filter((cell) => Number(cell.sum) !== 0);
+  const dynamics: Record<number, TrendKind> = {};
+  if (!nonzero.length)
+    return {dynamics, average: 0};
+
+  const values = nonzero.map((cell) => Number(cell.sum));
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  nonzero.forEach((cell) => {
+    if (Number(cell.sum) === max)
+      dynamics[cell.order] = 'max';
+  });
+  if (min !== max) {
+    nonzero.forEach((cell) => {
+      if (Number(cell.sum) === min)
+        dynamics[cell.order] = 'min';
+    });
+  }
+
+  const average = values.reduce((total, value) => total + value, 0) / values.length;
+  if (nonzero.length >= 3) {
+    const candidate = nonzero
+      .filter((cell) => !dynamics[cell.order])
+      .sort((left, right) =>
+        Math.abs(Number(left.sum) - average) - Math.abs(Number(right.sum) - average))[0];
+    if (candidate)
+      dynamics[candidate.order] = 'avg';
+  }
+  return {dynamics, average};
+};
+
+const mergeTagSums = (tags: ReportCellSum[]): ReportCellSum[] => {
+  const merged = new Map<string, ReportCellSum>();
+  tags.forEach((tag) => {
+    const key = tag.id !== undefined && tag.id !== null ? `id:${tag.id}` : `name:${tag.name}`;
+    const existing = merged.get(key);
+    if (existing)
+      existing.sum = Number(existing.sum) + Number(tag.sum);
+    else
+      merged.set(key, {...tag, sum: Number(tag.sum), tags: []});
+  });
+  return [...merged.values()]
+    .sort((left, right) => left.name.localeCompare(right.name, 'ru'));
+};
+
+const makeDisplayRow = (
+  params: Omit<ReportDisplayRow, 'total' | 'totalTags' | 'average' | 'dynamics'>
+): ReportDisplayRow => {
+  const {dynamics, average} = buildDynamics(params.cells);
+  return {
+    ...params,
+    total: params.cells.reduce((total, cell) => total + Number(cell.sum), 0),
+    totalTags: mergeTagSums(params.cells.flatMap((cell) => cell.tags)),
+    average,
+    dynamics
+  };
+};
+
+// Две колонки категорий: головная категория и подкатегории. Строки с нулями за все периоды скрываются.
+const displayRows = computed<ReportDisplayRow[]>(() => {
+  const currentReport = report.value;
+  if (!currentReport)
+    return [];
+
+  const result: ReportDisplayRow[] = [];
+  currentReport.rows.forEach((row: ReportRow, rowIndex: number) => {
+    const root = row.rowTitle.category;
+    const rootId = root?.id ?? null;
+    const subCategories = row.rowTitle.subCategories ?? [];
+    const rootIncluded = row.rowTitle.rootIncluded === true;
+    const cells = [...(row.cells ?? [])].sort((left, right) => left.cellOrder - right.cellOrder);
+
+    if (!rootId) {
+      const displayCells = cells.map((cell) => categoryCell(cell, null));
+      if (!hasNonZero(displayCells))
+        return;
+      result.push(makeDisplayRow({
+        key: `uncategorized-${rowIndex}`,
+        rootLabel: null,
+        rootRowSpan: 0,
+        categoryName: root?.name ?? 'Без категории',
+        categoryLabel: root?.name ?? 'Без категории',
+        categoryId: null,
+        isRootRow: true,
+        isStandalone: true,
+        cells: displayCells
+      }));
+      return;
+    }
+
+    // Головная категория не выбрана: каждая подкатегория выводится в первой колонке отдельной строкой.
+    if (!rootIncluded) {
+      subCategories.forEach((subCategory, subIndex) => {
+        const displayCells = cells.map((cell) => categoryCell(cell, subCategory.id ?? null));
+        if (!hasNonZero(displayCells))
+          return;
+        result.push(makeDisplayRow({
+          key: `standalone-${rootId}-${subCategory.id ?? subIndex}`,
+          rootLabel: null,
+          rootRowSpan: 0,
+          categoryName: subCategory.name,
+          categoryLabel: subCategory.name,
+          categoryId: subCategory.id ?? null,
+          isRootRow: true,
+          isStandalone: true,
+          cells: displayCells
+        }));
+      });
+      return;
+    }
+
+    const rootCells = cells.map((cell) => categoryCell(cell, rootId));
+    const rootVisible = hasNonZero(rootCells);
+    const visibleSubCategories = subCategories
+      .map((subCategory) => ({
+        subCategory,
+        cells: cells.map((cell) => categoryCell(cell, subCategory.id ?? null))
+      }))
+      .filter((item) => hasNonZero(item.cells));
+    if (!rootVisible && !visibleSubCategories.length)
+      return;
+
+    // Категория без подкатегорий — объединяем две колонки категорий.
+    if (!subCategories.length) {
+      result.push(makeDisplayRow({
+        key: `root-${rootId}`,
+        rootLabel: root.name,
+        rootRowSpan: 1,
+        categoryName: root.name,
+        categoryLabel: root.name,
+        categoryId: rootId,
+        isRootRow: true,
+        isStandalone: true,
+        cells: rootCells
+      }));
+      return;
+    }
+
+    const rowSpan = (rootVisible ? 1 : 0) + visibleSubCategories.length;
+    let rootLabelRendered = false;
+    if (rootVisible) {
+      result.push(makeDisplayRow({
+        key: `root-own-${rootId}`,
+        rootLabel: root.name,
+        rootRowSpan: rowSpan,
+        categoryName: root.name,
+        categoryLabel: 'собственные операции',
+        categoryId: rootId,
+        isRootRow: true,
+        isStandalone: false,
+        cells: rootCells
+      }));
+      rootLabelRendered = true;
+    }
+
+    visibleSubCategories.forEach(({subCategory, cells: subCells}) => {
+      result.push(makeDisplayRow({
+        key: `sub-${subCategory.id ?? subCategory.name}-${rowIndex}`,
+        rootLabel: rootLabelRendered ? null : root.name,
+        rootRowSpan: rootLabelRendered ? 0 : rowSpan,
+        categoryName: subCategory.name,
+        categoryLabel: subCategory.name,
+        categoryId: subCategory.id ?? null,
+        isRootRow: false,
+        isStandalone: false,
+        cells: subCells
+      }));
+      rootLabelRendered = true;
+    });
+  });
+  return result;
+});
+
+const trendOf = (row: ReportDisplayRow, cell: ReportDisplayCell): TrendKind | undefined =>
+  row.dynamics[cell.order];
+
+const trendIcon = (kind?: TrendKind): string => {
+  if (kind === 'max')
+    return 'trending_up';
+  if (kind === 'min')
+    return 'trending_down';
+  return 'drag_handle';
+};
+
+const trendClass = (kind?: TrendKind): string =>
+  kind ? `app-report-trend--${kind}` : '';
+
+const trendCellClass = (row: ReportDisplayRow, cell: ReportDisplayCell): string => {
+  const kind = trendOf(row, cell);
+  return kind ? `app-report-cell--${kind}` : '';
+};
+
+const trendTooltip = (row: ReportDisplayRow, kind?: TrendKind): string => {
+  if (kind === 'max')
+    return 'Максимум за период';
+  if (kind === 'min')
+    return 'Минимум за период';
+  return `Близко к среднему (${formatSum(row.average)})`;
+};
+
+const showTagDialog = ref(false);
+const tagDialogTitle = ref('');
+const tagDialogSubtitle = ref('');
+const tagDialogTags = ref<ReportCellSum[]>([]);
+
+const openTagBreakdown = (row: ReportDisplayRow, cell: ReportDisplayCell): void => {
+  tagDialogTitle.value = `Суммы по тегам: ${row.categoryName}`;
+  tagDialogSubtitle.value = periodLabelByOrder(cell.order);
+  tagDialogTags.value = cell.tags;
+  showTagDialog.value = true;
+};
+
+const openTotalTagBreakdown = (row: ReportDisplayRow): void => {
+  const currentReport = report.value;
+  if (!currentReport)
+    return;
+  tagDialogTitle.value = `Суммы по тегам: ${row.categoryName}`;
+  tagDialogSubtitle.value = `${toViewDate(currentReport.request.periodBegin)} — `
+    + `${toViewDate(currentReport.request.periodEnd)}`;
+  tagDialogTags.value = row.totalTags;
+  showTagDialog.value = true;
+};
+
+const showOperationsDialog = ref(false);
+const operationsCategory = ref('');
+const operationsPeriod = ref('');
+const operationsDirection = ref('');
+const operationsTags = ref('');
+
+const makeOperationsRequest = (
+  row: ReportDisplayRow,
+  periodBegin: string,
+  periodEnd: string
+): ReportOperationsRequest | null => {
+  const currentReport = report.value;
+  if (!currentReport)
+    return null;
+
+  const request: ReportOperationsRequest = {
+    accountId: currentReport.request.accountId,
+    periodBegin,
+    periodEnd
+  };
+  if (row.categoryId !== null && row.categoryId !== undefined)
+    request.categoryId = row.categoryId;
+  else
+    request.uncategorized = true;
+  if (currentReport.request.ticketDirection)
+    request.ticketDirection = currentReport.request.ticketDirection;
+  if (currentReport.request.tagIds?.length)
+    request.tagIds = [...currentReport.request.tagIds];
+  return request;
+};
+
+const loadOperations = async (
+  row: ReportDisplayRow,
+  request: ReportOperationsRequest,
+  periodLabel: string
+): Promise<void> => {
+  const currentReport = report.value;
+  if (!currentReport)
+    return;
+
+  operationsCategory.value = row.categoryName;
+  operationsPeriod.value = periodLabel;
+  operationsDirection.value = directionLabel(currentReport.request.ticketDirection);
+  operationsTags.value = tagNamesLabel(currentReport.request.tagIds);
+  showOperationsDialog.value = true;
+  await storeReport.actionLoadOperations(request);
+};
+
+const openOperations = async (row: ReportDisplayRow, cell: ReportDisplayCell): Promise<void> => {
+  const period = periodByOrder(cell.order);
+  const request = period ? makeOperationsRequest(row, period.start, period.end) : null;
+  if (!period || !request)
+    return;
+  await loadOperations(row, request, reportPeriodLabel(period));
+};
+
+const openTotalOperations = async (row: ReportDisplayRow): Promise<void> => {
+  const currentReport = report.value;
+  if (!currentReport)
+    return;
+  const request = makeOperationsRequest(
+    row,
+    currentReport.request.periodBegin,
+    currentReport.request.periodEnd
+  );
+  if (!request)
+    return;
+  const periodLabel = `${toViewDate(currentReport.request.periodBegin)} — `
+    + `${toViewDate(currentReport.request.periodEnd)}`;
+  await loadOperations(row, request, periodLabel);
+};
 
 const openCategoryDialog = () => {
   tempTickedCategoryIds.value = [...tickedCategoryIds.value];
@@ -345,6 +885,8 @@ const buildReport = () => {
   if (selectedTagIds.value.length)
     request.tagIds = [...selectedTagIds.value];
 
+  showOperationsDialog.value = false;
+  showTagDialog.value = false;
   storeReport.actionBuildReport(request);
 };
 </script>

@@ -185,6 +185,7 @@
   --app-income-bg: #edf7f0;
   --app-expenditure: #4b5563;
   --app-expenditure-bg: #f0f1f4;
+  --app-accent-bg: #e6f7f5;
 }
 
 .text-app-muted {
@@ -247,6 +248,89 @@
 // Широкая таблица отчёта прокручивается по горизонтали, не ломая сетку страницы.
 .app-report-table-wrap {
   overflow-x: auto;
+}
+
+// Отчёт: две колонки категорий, кликабельные суммы и маркеры динамики.
+.app-report-category-cell,
+.app-report-subcategory-cell {
+  min-width: 160px;
+  vertical-align: top;
+}
+
+.app-report-sum-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.app-report-sum-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--app-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+    outline: none;
+  }
+}
+
+.app-report-tag-btn {
+  color: var(--app-accent);
+}
+
+.app-report-trend {
+  &--max {
+    color: var(--app-income);
+  }
+
+  &--min {
+    color: var(--app-expenditure);
+  }
+
+  &--avg {
+    color: var(--app-accent);
+  }
+}
+
+.app-report-cell--max {
+  background: var(--app-income-bg);
+}
+
+.app-report-cell--min {
+  background: var(--app-expenditure-bg);
+}
+
+.app-report-cell--avg {
+  background: var(--app-accent-bg);
+}
+
+.app-report-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.app-report-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.app-report-criteria {
+  display: grid;
+  gap: 4px;
+}
+
+.app-dialog-card--report-operations {
+  width: 900px;
 }
 
 .app-deleted-account {
