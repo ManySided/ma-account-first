@@ -17,4 +17,6 @@ public class ReportCellTotalDto {
     LocalDate start;
     LocalDate end;
     BigDecimal totalAmount;
+    BigDecimal incomeAmount;
+    BigDecimal expenseAmount;
 }

@@ -16,5 +16,7 @@ public class ReportCellSumDto {
     Long id;
     String name;
     BigDecimal sum;
+    BigDecimal incomeSum;
+    BigDecimal expenseSum;
     List<ReportCellSumDto> tags;
 }

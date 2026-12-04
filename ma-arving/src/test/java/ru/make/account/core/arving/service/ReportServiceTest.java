@@ -68,18 +68,60 @@ public class ReportServiceTest extends AbstractTestBase {
         assertThat(response.getRequest()).isNotNull();
         assertThat(response.getCellTotals()).hasSize(2);
         assertThat(response.getCellTotals().get(0).getTotalAmount()).isEqualByComparingTo("73.36");
+        assertThat(response.getCellTotals().get(0).getExpenseAmount()).isEqualByComparingTo("73.36");
+        assertThat(response.getCellTotals().get(0).getIncomeAmount()).isEqualByComparingTo("0.00");
         assertThat(response.getCellTotals().get(1).getTotalAmount()).isEqualByComparingTo("1000.00");
+        assertThat(response.getCellTotals().get(1).getIncomeAmount()).isEqualByComparingTo("1000.00");
+        assertThat(response.getCellTotals().get(1).getExpenseAmount()).isEqualByComparingTo("0.00");
 
         var productsRow = findRow(response, getCategoryProductsId());
         assertThat(productsRow.getRowTotal()).isEqualByComparingTo("1036.36");
+        assertThat(productsRow.getRowIncome()).isEqualByComparingTo("1000.00");
+        assertThat(productsRow.getRowExpense()).isEqualByComparingTo("36.36");
         var mayCell = productsRow.getCells().get(0);
         assertThat(mayCell.getTotalSum()).isEqualByComparingTo("36.36");
+        assertThat(mayCell.getIncomeSum()).isEqualByComparingTo("0.00");
+        assertThat(mayCell.getExpenseSum()).isEqualByComparingTo("36.36");
         assertThat(mayCell.getSums()).hasSize(1);
+        assertThat(mayCell.getSums().get(0).getExpenseSum()).isEqualByComparingTo("36.36");
+        assertThat(mayCell.getSums().get(0).getIncomeSum()).isEqualByComparingTo("0.00");
         assertThat(mayCell.getSums().get(0).getTags()).hasSize(1);
         assertThat(mayCell.getSums().get(0).getTags().get(0).getName()).isEqualTo("report-food");
 
         var transportRow = findRow(response, getCategoryTransportId());
         assertThat(transportRow.getRowTotal()).isEqualByComparingTo("37.00");
+        assertThat(transportRow.getRowExpense()).isEqualByComparingTo("37.00");
+    }
+
+    @Test
+    public void testBuildReportSplitsIncomeAndExpenseInSamePeriod() {
+        // подготовка: доход и расход в одной категории за один период
+        createTicket(LocalDate.of(2037, 8, 5), TicketDirectionEnum.INCOME,
+                operation("общий доход", "200.00", getCategoryProductsId()));
+        createTicket(LocalDate.of(2037, 8, 6), TicketDirectionEnum.EXPENDITURE,
+                operation("общий расход", "75.00", getCategoryProductsId()));
+
+        // выполнение
+        var response = reportService.buildReport(ReportRequestDto.builder()
+                .accountId(getAccountId())
+                .discreteness(ReportDiscreteness.MONTH)
+                .periodBegin(LocalDate.of(2037, 8, 1))
+                .periodEnd(LocalDate.of(2037, 8, 31))
+                .build());
+
+        // проверка: итог не смешивает направления, суммы хранятся раздельно
+        var period = response.getCellTotals().get(0);
+        assertThat(period.getIncomeAmount()).isEqualByComparingTo("200.00");
+        assertThat(period.getExpenseAmount()).isEqualByComparingTo("75.00");
+
+        var row = findRow(response, getCategoryProductsId());
+        assertThat(row.getRowIncome()).isEqualByComparingTo("200.00");
+        assertThat(row.getRowExpense()).isEqualByComparingTo("75.00");
+        var cell = row.getCells().get(0);
+        assertThat(cell.getIncomeSum()).isEqualByComparingTo("200.00");
+        assertThat(cell.getExpenseSum()).isEqualByComparingTo("75.00");
+        assertThat(cell.getSums().get(0).getIncomeSum()).isEqualByComparingTo("200.00");
+        assertThat(cell.getSums().get(0).getExpenseSum()).isEqualByComparingTo("75.00");
     }
 
     @Test
@@ -242,12 +284,15 @@ public class ReportServiceTest extends AbstractTestBase {
         // проверка: операция без тега не попала, дата берётся из чека
         assertThat(response.getCategoryName()).isEqualTo("food");
         assertThat(response.getTotalSum()).isEqualByComparingTo("120.50");
+        assertThat(response.getIncomeSum()).isEqualByComparingTo("0.00");
+        assertThat(response.getExpenseSum()).isEqualByComparingTo("120.50");
         assertThat(response.getOperations()).hasSize(1);
         var operation = response.getOperations().get(0);
         assertThat(operation.getDate()).isEqualTo(LocalDate.of(2040, 7, 15));
         assertThat(operation.getName()).isEqualTo("расшифровка с тегом");
         assertThat(operation.getCategoryId()).isEqualTo(getCategoryProductsId());
         assertThat(operation.getCategoryName()).isEqualTo("food");
+        assertThat(operation.getTicketDirection()).isEqualTo(TicketDirectionEnum.EXPENDITURE);
         assertThat(operation.getTags()).extracting(OperationTagDto::getName)
                 .containsExactly("report-detail-a");
     }
@@ -272,6 +317,30 @@ public class ReportServiceTest extends AbstractTestBase {
         assertThat(response.getOperations()).hasSize(2);
         assertThat(response.getOperations()).extracting("name")
                 .containsExactly("расшифровка all 1", "расшифровка all 2");
+    }
+
+    @Test
+    public void testBuildOperationsSplitsIncomeAndExpense() {
+        // подготовка: доход и расход в одной категории
+        createTicket(LocalDate.of(2045, 5, 4), TicketDirectionEnum.INCOME,
+                operation("расшифровка доход", "300.00", getCategoryProductsId()));
+        createTicket(LocalDate.of(2045, 5, 9), TicketDirectionEnum.EXPENDITURE,
+                operation("расшифровка расход", "80.00", getCategoryProductsId()));
+
+        // выполнение
+        var response = reportService.buildOperations(ReportOperationsRequestDto.builder()
+                .accountId(getAccountId())
+                .periodBegin(LocalDate.of(2045, 5, 1))
+                .periodEnd(LocalDate.of(2045, 5, 31))
+                .categoryId(getCategoryProductsId())
+                .build());
+
+        // проверка: итоги по направлениям не смешаны
+        assertThat(response.getTotalSum()).isEqualByComparingTo("380.00");
+        assertThat(response.getIncomeSum()).isEqualByComparingTo("300.00");
+        assertThat(response.getExpenseSum()).isEqualByComparingTo("80.00");
+        assertThat(response.getOperations()).extracting("ticketDirection")
+                .containsExactly(TicketDirectionEnum.INCOME, TicketDirectionEnum.EXPENDITURE);
     }
 
     @Test

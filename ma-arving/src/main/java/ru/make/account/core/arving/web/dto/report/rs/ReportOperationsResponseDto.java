@@ -17,5 +17,7 @@ public class ReportOperationsResponseDto {
     private ReportOperationsRequestDto request;
     private String categoryName;
     private BigDecimal totalSum;
+    private BigDecimal incomeSum;
+    private BigDecimal expenseSum;
     private List<ReportOperationDto> operations;
 }

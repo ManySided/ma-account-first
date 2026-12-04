@@ -15,5 +15,7 @@ import java.util.List;
 public class ReportCellDto {
     private Long cellOrder;
     private BigDecimal totalSum;
+    private BigDecimal incomeSum;
+    private BigDecimal expenseSum;
     private List<ReportCellSumDto> sums;
 }

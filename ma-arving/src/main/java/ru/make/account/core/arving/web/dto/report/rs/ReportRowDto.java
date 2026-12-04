@@ -15,6 +15,8 @@ import java.util.List;
 public class ReportRowDto {
     private ReportRowTitleDto rowTitle;
     private BigDecimal rowTotal;
+    private BigDecimal rowIncome;
+    private BigDecimal rowExpense;
 
     private List<ReportCellDto> cells;
 }

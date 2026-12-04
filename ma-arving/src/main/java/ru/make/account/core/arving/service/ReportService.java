@@ -106,12 +106,16 @@ public class ReportService {
         var ticketDates = tickets.stream()
                 .filter(ticket -> Objects.nonNull(ticket.getId()) && Objects.nonNull(ticket.getDate()))
                 .collect(Collectors.toMap(Ticket::getId, Ticket::getDate, (first, second) -> first));
+        var ticketDirections = tickets.stream()
+                .filter(ticket -> Objects.nonNull(ticket.getId())
+                        && Objects.nonNull(ticket.getTicketDirection()))
+                .collect(Collectors.toMap(Ticket::getId, Ticket::getTicketDirection, (first, second) -> first));
         var operations = findOperations(tickets).stream()
                 .filter(operation -> isOperationBelongsToReport(operation, categoryFilterActive, includedCategoryIds))
                 .filter(operation -> isOperationContainsTags(operation, tagFilterActive, selectedTagIds))
                 .toList();
 
-        var aggregations = aggregateOperations(operations, ticketDates, periods, categoryMap);
+        var aggregations = aggregateOperations(operations, ticketDates, ticketDirections, periods, categoryMap);
         if (!categoryFilterActive && aggregations.containsKey(null))
             rowDefinitions.add(createUncategorizedRowDefinition());
 
@@ -164,22 +168,34 @@ public class ReportService {
         var ticketDates = tickets.stream()
                 .filter(ticket -> Objects.nonNull(ticket.getId()) && Objects.nonNull(ticket.getDate()))
                 .collect(Collectors.toMap(Ticket::getId, Ticket::getDate, (first, second) -> first));
+        var ticketDirections = tickets.stream()
+                .filter(ticket -> Objects.nonNull(ticket.getId())
+                        && Objects.nonNull(ticket.getTicketDirection()))
+                .collect(Collectors.toMap(Ticket::getId, Ticket::getTicketDirection, (first, second) -> first));
 
         var operations = findOperations(tickets).stream()
                 .filter(operation -> isOperationBelongsToOperationsRequest(operation, category, uncategorized))
                 .filter(operation -> isOperationContainsTags(operation, tagFilterActive, selectedTagIds))
                 .toList();
 
-        var totalSum = operations.stream()
-                .map(operation -> Optional.ofNullable(operation.getSum()).orElse(BigDecimal.ZERO))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        var totalSum = BigDecimal.ZERO;
+        var incomeSum = BigDecimal.ZERO;
+        var expenseSum = BigDecimal.ZERO;
+        for (Operation operation : operations) {
+            var sum = Optional.ofNullable(operation.getSum()).orElse(BigDecimal.ZERO);
+            totalSum = totalSum.add(sum);
+            if (Objects.equals(ticketDirections.get(operation.getTicketId()), TicketDirectionEnum.INCOME))
+                incomeSum = incomeSum.add(sum);
+            else if (Objects.equals(ticketDirections.get(operation.getTicketId()), TicketDirectionEnum.EXPENDITURE))
+                expenseSum = expenseSum.add(sum);
+        }
 
         var resultOperations = operations.stream()
                 .sorted(Comparator
                         .comparing((Operation operation) -> ticketDates.get(operation.getTicketId()),
                                 Comparator.nullsLast(LocalDate::compareTo))
                         .thenComparing(Operation::getId, Comparator.nullsLast(Long::compareTo)))
-                .map(operation -> toReportOperation(operation, ticketDates, categoryMap))
+                .map(operation -> toReportOperation(operation, ticketDates, ticketDirections, categoryMap))
                 .toList();
 
         var categoryName = uncategorized
@@ -191,6 +207,8 @@ public class ReportService {
                 .request(request)
                 .categoryName(categoryName)
                 .totalSum(totalSum)
+                .incomeSum(incomeSum)
+                .expenseSum(expenseSum)
                 .operations(resultOperations)
                 .build();
     }
@@ -351,6 +369,7 @@ public class ReportService {
 
     private ReportOperationDto toReportOperation(Operation operation,
                                                  Map<Long, LocalDate> ticketDates,
+                                                 Map<Long, TicketDirectionEnum> ticketDirections,
                                                  Map<Long, Category> categoryMap) {
         var category = Objects.isNull(operation.getCategoryId())
                 ? null
@@ -370,6 +389,7 @@ public class ReportService {
                 .categoryId(operation.getCategoryId())
                 .categoryName(Objects.isNull(category) ? UNCATEGORIZED_NAME : category.getName())
                 .sum(Optional.ofNullable(operation.getSum()).orElse(BigDecimal.ZERO))
+                .ticketDirection(ticketDirections.get(operation.getTicketId()))
                 .tags(tags)
                 .build();
     }
@@ -417,6 +437,7 @@ public class ReportService {
     private Map<Long, Map<Long, CellAggregate>> aggregateOperations(
             List<Operation> operations,
             Map<Long, LocalDate> ticketDates,
+            Map<Long, TicketDirectionEnum> ticketDirections,
             List<ReportPeriod> periods,
             Map<Long, Category> categoryMap) {
         var result = new HashMap<Long, Map<Long, CellAggregate>>();
@@ -453,6 +474,15 @@ public class ReportService {
                     key -> new SumAggregate(sumKey, sumName));
             categoryAggregate.sum = categoryAggregate.sum.add(sum);
 
+            var direction = ticketDirections.get(operation.getTicketId());
+            if (Objects.equals(direction, TicketDirectionEnum.INCOME)) {
+                cell.income = cell.income.add(sum);
+                categoryAggregate.income = categoryAggregate.income.add(sum);
+            } else if (Objects.equals(direction, TicketDirectionEnum.EXPENDITURE)) {
+                cell.expense = cell.expense.add(sum);
+                categoryAggregate.expense = categoryAggregate.expense.add(sum);
+            }
+
             if (Objects.nonNull(operation.getTags())) {
                 for (OperationTag tag : operation.getTags()) {
                     var tagKey = Objects.nonNull(tag.getId())
@@ -475,19 +505,29 @@ public class ReportService {
             var rowAggregation = aggregations.getOrDefault(rowDefinition.rowKey(), Collections.emptyMap());
             var cells = new ArrayList<ReportCellDto>();
             var rowTotal = BigDecimal.ZERO;
+            var rowIncome = BigDecimal.ZERO;
+            var rowExpense = BigDecimal.ZERO;
             for (ReportPeriod period : periods) {
                 var cell = rowAggregation.get(period.order());
                 var cellTotal = Objects.isNull(cell) ? BigDecimal.ZERO : cell.total;
+                var cellIncome = Objects.isNull(cell) ? BigDecimal.ZERO : cell.income;
+                var cellExpense = Objects.isNull(cell) ? BigDecimal.ZERO : cell.expense;
                 cells.add(ReportCellDto.builder()
                         .cellOrder(period.order())
                         .totalSum(cellTotal)
+                        .incomeSum(cellIncome)
+                        .expenseSum(cellExpense)
                         .sums(buildCellSums(rowDefinition, cell))
                         .build());
                 rowTotal = rowTotal.add(cellTotal);
+                rowIncome = rowIncome.add(cellIncome);
+                rowExpense = rowExpense.add(cellExpense);
             }
             rows.add(ReportRowDto.builder()
                     .rowTitle(buildRowTitle(rowDefinition))
                     .rowTotal(rowTotal)
+                    .rowIncome(rowIncome)
+                    .rowExpense(rowExpense)
                     .cells(cells)
                     .build());
         }
@@ -558,6 +598,8 @@ public class ReportService {
                 .id(categoryAggregate.id)
                 .name(categoryAggregate.name)
                 .sum(categoryAggregate.sum)
+                .incomeSum(categoryAggregate.income)
+                .expenseSum(categoryAggregate.expense)
                 .tags(tags)
                 .build();
     }
@@ -566,10 +608,14 @@ public class ReportService {
         var result = new ArrayList<ReportCellTotalDto>();
         for (ReportPeriod period : periods) {
             var total = BigDecimal.ZERO;
+            var income = BigDecimal.ZERO;
+            var expense = BigDecimal.ZERO;
             for (ReportRowDto row : rows) {
                 for (ReportCellDto cell : row.getCells()) {
                     if (Objects.equals(cell.getCellOrder(), period.order())) {
                         total = total.add(Optional.ofNullable(cell.getTotalSum()).orElse(BigDecimal.ZERO));
+                        income = income.add(Optional.ofNullable(cell.getIncomeSum()).orElse(BigDecimal.ZERO));
+                        expense = expense.add(Optional.ofNullable(cell.getExpenseSum()).orElse(BigDecimal.ZERO));
                         break;
                     }
                 }
@@ -579,6 +625,8 @@ public class ReportService {
                     .start(period.start())
                     .end(period.end())
                     .totalAmount(total)
+                    .incomeAmount(income)
+                    .expenseAmount(expense)
                     .build());
         }
         return result;
@@ -592,6 +640,8 @@ public class ReportService {
 
     private static class CellAggregate {
         private BigDecimal total = BigDecimal.ZERO;
+        private BigDecimal income = BigDecimal.ZERO;
+        private BigDecimal expense = BigDecimal.ZERO;
         private final Map<Long, SumAggregate> sums = new LinkedHashMap<>();
     }
 
@@ -599,6 +649,8 @@ public class ReportService {
         private final Long id;
         private final String name;
         private BigDecimal sum = BigDecimal.ZERO;
+        private BigDecimal income = BigDecimal.ZERO;
+        private BigDecimal expense = BigDecimal.ZERO;
         private final Map<String, TagAggregate> tags = new LinkedHashMap<>();
 
         private SumAggregate(Long id, String name) {

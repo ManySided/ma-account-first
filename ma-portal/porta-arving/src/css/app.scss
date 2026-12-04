@@ -186,6 +186,8 @@
   --app-expenditure: #4b5563;
   --app-expenditure-bg: #f0f1f4;
   --app-accent-bg: #e6f7f5;
+  --app-header-bg: #eaeef7;
+  --app-total-bg: #f3f5fa;
 }
 
 .text-app-muted {
@@ -246,22 +248,88 @@
 }
 
 // Широкая таблица отчёта прокручивается по горизонтали, не ломая сетку страницы.
-.app-report-table-wrap {
-  overflow-x: auto;
+.app-report-params {
+  position: sticky;
+  top: 16px;
 }
 
-// Отчёт: две колонки категорий, кликабельные суммы и маркеры динамики.
+.app-report-table-wrap {
+  overflow-x: auto;
+  border-radius: var(--app-radius);
+}
+
+// Отчёт: колонки разделены, заголовки, данные и итоги отличаются фоном.
+.app-report-table {
+  border-collapse: separate;
+  border-spacing: 0;
+
+  thead th {
+    background: var(--app-header-bg);
+    color: var(--app-brand);
+    font-weight: 700;
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  thead th,
+  tbody td,
+  tfoot td {
+    border-left: 1px solid var(--app-border);
+
+    &:first-child {
+      border-left: 0;
+    }
+  }
+
+  tbody tr:hover td {
+    background: #f8fafc;
+  }
+}
+
+.app-report-col-category {
+  min-width: 160px;
+}
+
+.app-report-col-period {
+  background: rgba(79, 70, 229, 0.025);
+}
+
+.app-report-col-total {
+  background: var(--app-total-bg);
+}
+
+.app-report-table tbody td.app-report-col-total {
+  background: var(--app-total-bg);
+}
+
 .app-report-category-cell,
 .app-report-subcategory-cell {
   min-width: 160px;
   vertical-align: top;
 }
 
+.app-report-category-cell--root {
+  border-left: 3px solid var(--app-primary) !important;
+}
+
+// Строки групп: головная категория и её подкатегории читаются как разные уровни.
+.app-report-row--root td {
+  background: #fbfcff;
+  font-weight: 600;
+}
+
+.app-report-row--sub td {
+  background: var(--app-surface);
+}
+
+.app-report-row--single td {
+  background: #fcfdff;
+}
+
 .app-report-sum-cell {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
+  gap: 4px;
   white-space: nowrap;
 }
 
@@ -279,6 +347,26 @@
     text-decoration: underline;
     outline: none;
   }
+
+  &--income {
+    color: var(--app-income);
+  }
+
+  &--expense {
+    color: var(--app-expenditure);
+  }
+}
+
+.app-report-total-split {
+  line-height: 1.25;
+}
+
+.app-report-amount--income {
+  color: var(--app-income);
+}
+
+.app-report-amount--expense {
+  color: var(--app-expenditure);
 }
 
 .app-report-tag-btn {
@@ -299,16 +387,50 @@
   }
 }
 
-.app-report-cell--max {
+.app-report-table td.app-report-cell--max {
   background: var(--app-income-bg);
 }
 
-.app-report-cell--min {
+.app-report-table td.app-report-cell--min {
   background: var(--app-expenditure-bg);
 }
 
-.app-report-cell--avg {
+.app-report-table td.app-report-cell--avg {
   background: var(--app-accent-bg);
+}
+
+// Суммы только по доходу/расходу выделяются цветом, не сливаясь с соседними.
+.app-report-cell--income-only {
+  box-shadow: inset 0 0 0 1px rgba(47, 107, 69, 0.28);
+
+  .app-report-sum-link {
+    color: var(--app-income);
+  }
+}
+
+.app-report-cell--expense-only {
+  box-shadow: inset 0 0 0 1px rgba(75, 85, 99, 0.18);
+
+  .app-report-sum-link {
+    color: var(--app-expenditure);
+  }
+}
+
+.app-report-footer-row td {
+  border-top: 2px solid var(--app-brand);
+  background: var(--app-total-bg);
+}
+
+.app-report-footer-row--income td {
+  color: var(--app-income);
+  background: var(--app-income-bg);
+  border-top-color: var(--app-income);
+}
+
+.app-report-footer-row--expense td {
+  color: var(--app-expenditure);
+  background: var(--app-expenditure-bg);
+  border-top-color: var(--app-expenditure);
 }
 
 .app-report-legend {
@@ -322,6 +444,79 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+// График итогов: сгруппированные столбцы дохода и расхода по периодам.
+.app-report-chart {
+  padding-top: 12px;
+  border-top: 1px solid var(--app-border);
+}
+
+.app-report-chart-scroll {
+  overflow-x: auto;
+}
+
+.app-report-chart-plot {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: fit-content;
+  padding: 8px 4px 0;
+}
+
+.app-report-chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 36px;
+}
+
+.app-report-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 140px;
+}
+
+.app-report-chart-bar {
+  width: 12px;
+  border-radius: 3px 3px 0 0;
+  transition: height 0.2s ease;
+
+  &--income {
+    background: var(--app-income);
+  }
+
+  &--expense {
+    background: var(--app-expenditure);
+  }
+}
+
+.app-report-chart-label {
+  max-width: 68px;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--app-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-report-chart-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+
+  &--income {
+    background: var(--app-income);
+  }
+
+  &--expense {
+    background: var(--app-expenditure);
+  }
 }
 
 .app-report-criteria {
