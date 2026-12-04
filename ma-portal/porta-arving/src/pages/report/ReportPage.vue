@@ -1,32 +1,38 @@
 <template>
   <q-page>
     <div class="q-pa-md">
-      <div class="row q-col-gutter-md">
-        <div class="col-md-3 col-12">
-          <q-card flat bordered class="app-report-params">
+      <q-tabs
+        v-model="activeTab"
+        dense
+        no-caps
+        align="left"
+        class="app-report-tabs text-primary"
+        active-color="primary"
+        indicator-color="primary"
+      >
+        <q-tab name="params" icon="tune" label="Параметры"/>
+        <q-tab v-if="report" name="table" icon="table_chart" label="Таблица"/>
+        <q-tab v-if="report" name="chart" icon="bar_chart" label="График"/>
+      </q-tabs>
+
+      <q-tab-panels v-model="activeTab" class="app-report-panels bg-transparent">
+        <q-tab-panel name="params" class="q-pa-none">
+          <q-card flat bordered>
             <q-card-section class="q-pb-xs">
               <div class="row items-center no-wrap">
                 <div class="col text-overline">Параметры отчёта</div>
-                <q-btn
-                  flat
-                  dense
-                  round
-                  size="sm"
-                  :icon="paramsCollapsed ? 'unfold_more' : 'unfold_less'"
-                  @click="paramsCollapsed = !paramsCollapsed"
-                >
-                  <q-tooltip>{{ paramsCollapsed ? 'Развернуть параметры' : 'Свернуть параметры' }}</q-tooltip>
-                </q-btn>
-              </div>
-              <div v-if="paramsCollapsed" class="text-caption text-app-muted q-mt-xs">
-                {{ paramsSummary }}
+                <div class="col-auto text-caption text-app-muted">{{ paramsSummary }}</div>
               </div>
             </q-card-section>
-            <q-slide-transition>
-              <q-card-section v-show="!paramsCollapsed" class="q-pt-none">
-                <div class="column q-gutter-y-md">
+            <q-card-section>
+              <div class="row q-col-gutter-md">
+                <div class="col-12 col-md-3">
                   <date-field v-model:date-variable="periodBegin" field-name="Период с" can-change/>
+                </div>
+                <div class="col-12 col-md-3">
                   <date-field v-model:date-variable="periodEnd" field-name="Период по" can-change/>
+                </div>
+                <div class="col-12 col-md-3">
                   <q-select
                     outlined
                     v-model="discreteness"
@@ -38,6 +44,8 @@
                     :error="!discreteness"
                     error-message="Поле «Дискретность» должно быть заполнено"
                   />
+                </div>
+                <div class="col-12 col-md-3">
                   <q-select
                     outlined
                     v-model="ticketDirection"
@@ -47,6 +55,8 @@
                     clearable
                     label="Направление операций"
                   />
+                </div>
+                <div class="col-12 col-md-4">
                   <div class="app-report-category-field">
                     <q-input
                       outlined
@@ -73,6 +83,8 @@
                       </div>
                     </q-tooltip>
                   </div>
+                </div>
+                <div class="col-12 col-md-4">
                   <q-select
                     outlined
                     v-model="selectedTagIds"
@@ -86,6 +98,8 @@
                     clearable
                     label="Теги"
                   />
+                </div>
+                <div class="col-12 col-md-4 flex items-end">
                   <q-btn
                     color="primary"
                     label="Сформировать"
@@ -93,34 +107,27 @@
                     @click="buildReport"
                   />
                 </div>
-              </q-card-section>
-            </q-slide-transition>
-          </q-card>
-        </div>
-
-        <div class="col-md col-12">
-          <q-card flat bordered>
-            <q-card-section class="q-pb-xs">
-              <div class="row items-center no-wrap">
-                <div class="col text-overline">Отчёт</div>
-                <div v-if="report" class="col-auto text-caption text-app-muted">
-                  {{ reportSubtitle }}
-                </div>
               </div>
             </q-card-section>
-            <q-card-section>
+          </q-card>
+        </q-tab-panel>
+
+        <q-tab-panel v-if="report" name="table" class="q-pa-none">
+          <q-card flat bordered>
+            <q-card-section class="q-py-sm">
+              <div class="row items-center no-wrap">
+                <div class="col text-overline">Таблица</div>
+                <div class="col-auto text-caption text-app-muted">{{ reportSubtitle }}</div>
+              </div>
+            </q-card-section>
+            <q-card-section class="q-pa-none">
               <empty-state
-                v-if="!report"
-                icon="summarize"
-                text="Заполните параметры и нажмите «Сформировать»"
-              />
-              <empty-state
-                v-else-if="!displayRows.length"
+                v-if="!displayRows.length"
                 icon="summarize"
                 text="Операции за выбранный период не найдены"
               />
               <template v-else>
-                <div class="app-report-table-wrap">
+                <div class="app-report-table-viewport">
                   <q-markup-table flat bordered wrap-cells class="app-report-table">
                     <thead>
                       <tr>
@@ -140,7 +147,7 @@
                     <tbody>
                       <tr v-for="row in displayRows" :key="row.key" :class="rowCssClass(row)">
                         <template v-if="row.isStandalone">
-                          <td colspan="2" class="app-report-category-cell">
+                          <td colspan="2" class="app-report-category-cell app-report-category-cell--wide">
                             <span class="text-weight-medium">{{ row.categoryName }}</span>
                           </td>
                         </template>
@@ -162,7 +169,6 @@
                           v-for="cell in row.cells"
                           :key="cell.order"
                           class="text-right app-operation-sum app-report-col-period"
-                          :class="cellCssClass(row, cell)"
                         >
                           <div class="app-report-sum-cell">
                             <q-btn
@@ -180,7 +186,7 @@
                             <q-icon
                               v-if="trendOf(row, cell)"
                               :name="trendIcon(trendOf(row, cell))"
-                              size="16px"
+                              size="14px"
                               class="app-report-trend"
                               :class="trendClass(trendOf(row, cell))"
                             >
@@ -191,8 +197,12 @@
                               class="app-report-sum-link"
                               @click="openOperations(row, cell)"
                             >
-                              {{ formatSum(cell.sum) }}
+                              {{ formatSum(cellNet(cell)) }}
                             </button>
+                            <q-tooltip v-if="hasBothDirections(cell)">
+                              Доход: {{ formatSum(cell.incomeSum) }},
+                              расход: {{ formatSum(cell.expenseSum) }}
+                            </q-tooltip>
                           </div>
                         </td>
                         <td class="text-right text-weight-medium app-operation-sum app-report-col-total">
@@ -283,7 +293,7 @@
                   </q-markup-table>
                 </div>
 
-                <div class="app-report-legend q-mt-sm text-caption text-app-muted">
+                <div class="app-report-legend q-mt-sm q-px-sm text-caption text-app-muted">
                   <span class="app-report-legend-item">
                     <q-icon name="trending_up" size="14px" class="app-report-trend--max"/>
                     максимум
@@ -296,61 +306,134 @@
                     <q-icon name="drag_handle" size="14px" class="app-report-trend--avg"/>
                     близко к среднему
                   </span>
-                  <span v-if="mixedDirections" class="app-report-legend-item">
-                    <span class="app-report-amount--income">зелёная сумма</span>
-                    только доход
+                  <span class="app-report-legend-item">
+                    в ячейке с двумя направлениями показана разница «доход − расход»
                   </span>
-                </div>
-
-                <div v-if="chartPeriods.length" class="app-report-chart q-mt-md">
-                  <div class="row items-center justify-between q-mb-xs">
-                    <div class="text-subtitle2">Итоги по периодам</div>
-                    <div class="app-report-chart-legend text-caption">
-                      <span class="app-report-legend-item">
-                        <span class="app-report-chart-swatch app-report-chart-swatch--income"/>
-                        доход
-                      </span>
-                      <span class="app-report-legend-item">
-                        <span class="app-report-chart-swatch app-report-chart-swatch--expense"/>
-                        расход
-                      </span>
-                    </div>
-                  </div>
-                  <div class="app-report-chart-scroll">
-                    <div class="app-report-chart-plot">
-                      <div
-                        v-for="period in chartPeriods"
-                        :key="period.order"
-                        class="app-report-chart-col"
-                      >
-                        <div class="app-report-chart-bars">
-                          <div
-                            class="app-report-chart-bar app-report-chart-bar--income"
-                            :style="{height: barHeight(period.income)}"
-                          >
-                            <q-tooltip>
-                              {{ period.fullLabel }}: доход {{ formatSum(period.income) }}
-                            </q-tooltip>
-                          </div>
-                          <div
-                            class="app-report-chart-bar app-report-chart-bar--expense"
-                            :style="{height: barHeight(period.expense)}"
-                          >
-                            <q-tooltip>
-                              {{ period.fullLabel }}: расход {{ formatSum(period.expense) }}
-                            </q-tooltip>
-                          </div>
-                        </div>
-                        <div class="app-report-chart-label">{{ period.label }}</div>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </template>
             </q-card-section>
           </q-card>
-        </div>
-      </div>
+        </q-tab-panel>
+
+        <q-tab-panel v-if="report" name="chart" class="q-pa-none">
+          <q-card flat bordered class="q-mb-md">
+            <q-card-section class="q-py-sm">
+              <div class="row items-center justify-between no-wrap">
+                <div class="col text-overline">Итоги по периодам</div>
+                <div class="app-report-chart-legend text-caption">
+                  <span class="app-report-legend-item">
+                    <span class="app-report-chart-swatch app-report-chart-swatch--income"/>
+                    доход
+                  </span>
+                  <span class="app-report-legend-item">
+                    <span class="app-report-chart-swatch app-report-chart-swatch--expense"/>
+                    расход
+                  </span>
+                </div>
+              </div>
+            </q-card-section>
+            <q-card-section class="q-pt-none">
+              <empty-state
+                v-if="!chartPeriods.length"
+                icon="bar_chart"
+                text="Нет данных для графика"
+              />
+              <div v-else class="app-report-chart-scroll">
+                <div class="app-report-chart-plot">
+                  <div
+                    v-for="period in chartPeriods"
+                    :key="period.order"
+                    class="app-report-chart-col"
+                  >
+                    <div class="app-report-chart-bars">
+                      <div
+                        class="app-report-chart-bar app-report-chart-bar--income"
+                        :style="{height: barHeight(period.income)}"
+                      >
+                        <q-tooltip>
+                          {{ period.fullLabel }}: доход {{ formatSum(period.income) }}
+                        </q-tooltip>
+                      </div>
+                      <div
+                        class="app-report-chart-bar app-report-chart-bar--expense"
+                        :style="{height: barHeight(period.expense)}"
+                      >
+                        <q-tooltip>
+                          {{ period.fullLabel }}: расход {{ formatSum(period.expense) }}
+                        </q-tooltip>
+                      </div>
+                    </div>
+                    <div class="app-report-chart-label">{{ period.label }}</div>
+                  </div>
+                </div>
+              </div>
+            </q-card-section>
+          </q-card>
+
+          <q-card flat bordered>
+            <q-card-section class="q-py-sm">
+              <div class="row items-center q-col-gutter-sm">
+                <div class="col">
+                  <div class="text-overline">Категории: сколько пришло и сколько ушло</div>
+                  <div class="text-caption text-app-muted">{{ categoryChartScopeLabel }}</div>
+                </div>
+                <div class="col-auto app-report-cat-period">
+                  <q-select
+                    dense
+                    outlined
+                    v-model="categoryChartPeriod"
+                    :options="categoryChartOptions"
+                    emit-value
+                    map-options
+                    label="Период графика"
+                    hide-bottom-space
+                  />
+                </div>
+              </div>
+            </q-card-section>
+            <q-card-section class="q-pt-none">
+              <empty-state
+                v-if="!categoryChartData.length"
+                icon="donut_large"
+                text="Нет данных за выбранный период"
+              />
+              <div v-else class="column q-gutter-y-sm">
+                <div
+                  v-for="item in categoryChartData"
+                  :key="item.key"
+                  class="app-report-cat-row"
+                >
+                  <div class="app-report-cat-name ellipsis" :title="item.name">
+                    {{ item.name }}
+                  </div>
+                  <div class="app-report-cat-tracks">
+                    <div class="app-report-cat-track">
+                      <div
+                        class="app-report-cat-fill app-report-cat-fill--income"
+                        :style="{width: categoryBarWidth(item.income)}"
+                      >
+                        <q-tooltip>Доход: {{ formatSum(item.income) }}</q-tooltip>
+                      </div>
+                    </div>
+                    <div class="app-report-cat-track">
+                      <div
+                        class="app-report-cat-fill app-report-cat-fill--expense"
+                        :style="{width: categoryBarWidth(item.expense)}"
+                      >
+                        <q-tooltip>Расход: {{ formatSum(item.expense) }}</q-tooltip>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="app-report-cat-values">
+                    <span class="app-report-amount--income">{{ formatSum(item.income) }}</span>
+                    <span class="app-report-amount--expense">{{ formatSum(item.expense) }}</span>
+                  </div>
+                </div>
+              </div>
+            </q-card-section>
+          </q-card>
+        </q-tab-panel>
+      </q-tab-panels>
     </div>
 
     <q-dialog v-model="showCategoryDialog">
@@ -535,6 +618,8 @@ import {
 defineOptions({name: 'ReportPage'});
 
 type TrendKind = 'max' | 'min' | 'avg';
+type ReportTab = 'params' | 'table' | 'chart';
+type CategoryChartPeriod = number | 'all';
 
 interface ReportDisplayCell {
   order: number
@@ -570,6 +655,13 @@ interface ChartPeriod {
   expense: number
 }
 
+interface CategoryChartItem {
+  key: string
+  name: string
+  income: number
+  expense: number
+}
+
 const MONTH_NAMES = [
   'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
   'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
@@ -590,12 +682,12 @@ if (accountId) {
   storeTags.actionLoadTags(accountId);
 }
 
+const activeTab = ref<ReportTab>('params');
 const periodBegin = ref(toServerDate(storeStuff.getTicketsFilterPeriodFrom));
 const periodEnd = ref(toServerDate(storeStuff.getTicketsFilterPeriodTo));
 const discreteness = ref<ReportDiscreteness>('MONTH');
 const ticketDirection = ref<ReportTicketDirection | null>(null);
 const selectedTagIds = ref<number[]>([]);
-const paramsCollapsed = ref(false);
 
 const tickedCategoryIds = ref<number[]>([]);
 const tempTickedCategoryIds = ref<number[]>([]);
@@ -774,6 +866,24 @@ const chartMax = computed(() =>
 const barHeight = (value: number): string =>
   `${Math.max(0, Math.round((Number(value) / chartMax.value) * 100))}%`;
 
+const categoryChartPeriod = ref<CategoryChartPeriod>('all');
+
+const categoryChartOptions = computed(() => [
+  {label: 'Все периоды', value: 'all' as CategoryChartPeriod},
+  ...(report.value?.cellTotals ?? []).map((period) => ({
+    label: `${periodColumnTitle(period)} · ${reportPeriodLabel(period)}`,
+    value: period.order as CategoryChartPeriod
+  }))
+]);
+
+// Подпись под заголовком: за какой период показан график категорий.
+const categoryChartScopeLabel = computed(() => {
+  if (categoryChartPeriod.value === 'all')
+    return 'за все периоды отчёта';
+  const period = periodByOrder(Number(categoryChartPeriod.value));
+  return period ? `за ${reportPeriodLabel(period)}` : '';
+});
+
 const categoryCell = (cell: ReportCell, categoryId: number | null): ReportDisplayCell => {
   const sumItem = (cell.sums ?? []).find((item) => (item.id ?? null) === categoryId);
   return {
@@ -785,27 +895,34 @@ const categoryCell = (cell: ReportCell, categoryId: number | null): ReportDispla
   };
 };
 
+// Если в ячейке встретились оба направления, показываем разницу, а не общую сумму.
+const hasBothDirections = (cell: ReportDisplayCell): boolean =>
+  cell.incomeSum > 0 && cell.expenseSum > 0;
+
+const cellNet = (cell: ReportDisplayCell): number =>
+  hasBothDirections(cell) ? cell.incomeSum - cell.expenseSum : cell.sum;
+
 const hasNonZero = (cells: ReportDisplayCell[]): boolean =>
   cells.some((cell) => Number(cell.sum) !== 0);
 
 const buildDynamics = (
   cells: ReportDisplayCell[]
 ): { dynamics: Record<number, TrendKind>; average: number } => {
-  const nonzero = cells.filter((cell) => Number(cell.sum) !== 0);
+  const nonzero = cells.filter((cell) => Number(cellNet(cell)) !== 0);
   const dynamics: Record<number, TrendKind> = {};
   if (!nonzero.length)
     return {dynamics, average: 0};
 
-  const values = nonzero.map((cell) => Number(cell.sum));
+  const values = nonzero.map((cell) => Number(cellNet(cell)));
   const max = Math.max(...values);
   const min = Math.min(...values);
   nonzero.forEach((cell) => {
-    if (Number(cell.sum) === max)
+    if (Number(cellNet(cell)) === max)
       dynamics[cell.order] = 'max';
   });
   if (min !== max) {
     nonzero.forEach((cell) => {
-      if (Number(cell.sum) === min)
+      if (Number(cellNet(cell)) === min)
         dynamics[cell.order] = 'min';
     });
   }
@@ -815,7 +932,7 @@ const buildDynamics = (
     const candidate = nonzero
       .filter((cell) => !dynamics[cell.order])
       .sort((left, right) =>
-        Math.abs(Number(left.sum) - average) - Math.abs(Number(right.sum) - average))[0];
+        Math.abs(Number(cellNet(left)) - average) - Math.abs(Number(cellNet(right)) - average))[0];
     if (candidate)
       dynamics[candidate.order] = 'avg';
   }
@@ -966,6 +1083,40 @@ const displayRows = computed<ReportDisplayRow[]>(() => {
   return result;
 });
 
+// Категории для графика: за все периоды или за выбранный.
+const categoryChartData = computed<CategoryChartItem[]>(() => {
+  const selected = categoryChartPeriod.value;
+  const items: CategoryChartItem[] = [];
+
+  displayRows.value.forEach((row) => {
+    const cells = selected === 'all'
+      ? row.cells
+      : row.cells.filter((cell) => cell.order === selected);
+    const income = cells.reduce((total, cell) => total + cell.incomeSum, 0);
+    const expense = cells.reduce((total, cell) => total + cell.expenseSum, 0);
+    if (income === 0 && expense === 0)
+      return;
+    items.push({
+      key: row.key,
+      name: row.categoryName,
+      income,
+      expense
+    });
+  });
+
+  return items.sort((left, right) =>
+    (right.expense - left.expense)
+    || (right.income - left.income)
+    || left.name.localeCompare(right.name, 'ru'));
+});
+
+const categoryChartMax = computed(() =>
+  Math.max(1, ...categoryChartData.value.flatMap((item) => [item.income, item.expense]))
+);
+
+const categoryBarWidth = (value: number): string =>
+  `${Math.max(0, Math.round((Number(value) / categoryChartMax.value) * 100))}%`;
+
 const rowCssClass = (row: ReportDisplayRow): string => {
   if (row.isStandalone)
     return 'app-report-row app-report-row--single';
@@ -987,22 +1138,6 @@ const trendIcon = (kind?: TrendKind): string => {
 
 const trendClass = (kind?: TrendKind): string =>
   kind ? `app-report-trend--${kind}` : '';
-
-const trendCellClass = (row: ReportDisplayRow, cell: ReportDisplayCell): string => {
-  const kind = trendOf(row, cell);
-  return kind ? `app-report-cell--${kind}` : '';
-};
-
-const directionCellClass = (cell: ReportDisplayCell): string => {
-  if (cell.incomeSum > 0 && cell.expenseSum === 0)
-    return 'app-report-cell--income-only';
-  if (cell.expenseSum > 0 && cell.incomeSum === 0)
-    return 'app-report-cell--expense-only';
-  return '';
-};
-
-const cellCssClass = (row: ReportDisplayRow, cell: ReportDisplayCell): string =>
-  [trendCellClass(row, cell), directionCellClass(cell)].filter(Boolean).join(' ');
 
 const trendTooltip = (row: ReportDisplayRow, kind?: TrendKind): string => {
   if (kind === 'max')
@@ -1131,7 +1266,7 @@ const applyCategorySelection = () => {
   showCategoryDialog.value = false;
 };
 
-const buildReport = () => {
+const buildReport = async () => {
   if (!discreteness.value) {
     notifyValidationError('Выберите дискретность отчёта');
     return;
@@ -1163,8 +1298,13 @@ const buildReport = () => {
   if (selectedTagIds.value.length)
     request.tagIds = [...selectedTagIds.value];
 
+  categoryChartPeriod.value = 'all';
   showOperationsDialog.value = false;
   showTagDialog.value = false;
-  storeReport.actionBuildReport(request);
+
+  const result = await storeReport.actionBuildReport(request);
+  if (result) {
+    activeTab.value = 'table';
+  }
 };
 </script>
