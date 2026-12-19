@@ -18,6 +18,9 @@
                 <q-item clickable v-close-popup @click="$router.push({name: 'debts'})">
                   <q-item-section>Долги</q-item-section>
                 </q-item>
+                <q-item clickable v-close-popup @click="$router.push({name: 'reports'})">
+                  <q-item-section>Отчёты</q-item-section>
+                </q-item>
                 <q-separator/>
                 <q-item clickable v-close-popup @click="$router.push({name: 'importCsv'})">
                   <q-item-section>Импорт</q-item-section>

@@ -12,6 +12,8 @@ import java.util.List;
 public interface OperationRepository extends JpaRepository<Operation, Long> {
     List<Operation> findByTicketIdAndIsActiveTrueOrderByIdAsc(Long ticketId);
 
+    List<Operation> findByTicketIdInAndIsActiveTrue(List<Long> ticketIds);
+
     @Query("select o from Operation o where o.isActive=true and o.ticketId=:ticketId and upper(o.name) like :likeName")
     List<Operation> findLikeText(Long ticketId, String likeName);
 
