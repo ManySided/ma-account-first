@@ -21,7 +21,7 @@
               </div>
               <div class="text-h6 q-mt-md">
                 {{ formatSum(item.currentSum) }}
-                <q-icon :name="item.currency.symbol"/>
+                <span class="text-subtitle1 text-app-muted q-ml-xs">{{ safeCurrencySymbol(item.currency?.symbol) }}</span>
               </div>
             </q-card-section>
             <q-separator/>
@@ -55,7 +55,7 @@ import AccountModal from 'components/utils/AccountModal.vue';
 import EmptyState from 'components/common/EmptyState.vue';
 import DialogHeader from 'components/common/DialogHeader.vue';
 import FormActions from 'components/common/FormActions.vue';
-import {formatSum, notifyValidationError} from 'src/common/formatters';
+import {formatSum, notifyValidationError, safeCurrencySymbol} from 'src/common/formatters';
 
 export default defineComponent({
   name: 'DashboardPage',
@@ -94,6 +94,7 @@ export default defineComponent({
       newAccount,
       visibleAccounts,
       formatSum,
+      safeCurrencySymbol,
       showViewCreateAccountMethod,
       createAccountMethod
     };

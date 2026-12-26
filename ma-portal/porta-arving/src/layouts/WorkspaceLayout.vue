@@ -44,6 +44,9 @@
             </q-item-label>
           </q-item-section>
         </q-item>
+        <q-btn flat round dense color="white" icon="logout" aria-label="Выйти" @click="logout">
+          <q-tooltip>Выйти</q-tooltip>
+        </q-btn>
       </q-toolbar>
     </q-header>
 
@@ -57,6 +60,7 @@
 import {watch} from 'vue';
 import {useRoute} from 'vue-router';
 import {useStuffStore} from 'stores/stuffStore';
+import {logout} from 'boot/keycloak';
 
 defineOptions({name: 'WorkspaceLayout'});
 

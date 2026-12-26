@@ -122,7 +122,10 @@ public class ImportDataService {
                 ticketService.saveTicket(ticket);
             }
         } catch (Exception e) {
-            return Boolean.FALSE;
+            // Исключение должно выйти за границу @Transactional: при перехвате внутри метода
+            // уже сохранённые чеки коммитятся, оставляя частично загруженный файл.
+            log.error("Ошибка импорта файла для счёта [{}]", accountId, e);
+            throw new ProcessException("Ошибка импорта файла", e);
         }
         return Boolean.TRUE;
     }

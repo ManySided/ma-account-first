@@ -1,6 +1,6 @@
 import {boot} from 'quasar/wrappers'
 import axios from 'axios'
-import {getKeycloak, refreshToken} from 'boot/keycloak'
+import {getKeycloak, handleSessionExpired, refreshToken} from 'boot/keycloak'
 
 const api = axios.create({
   baseURL: 'http://localhost:8091', // 'http://back:8091',
@@ -24,14 +24,9 @@ export default boot(({app}) => {
   api.interceptors.response.use(
     (response) => response,
     (error) => {
-      // 401 означает устаревшую/отозванную сессию: очищаем токен и повторяем логин.
-      if (error.response?.status === 401) {
-        const keycloak = getKeycloak();
-        if (keycloak) {
-          keycloak.clearToken();
-          keycloak.login().catch(() => console.error('Не удалось повторно авторизоваться'));
-        }
-      }
+      // 401 означает устаревшую/отозванную сессию: очищаем токен, сторы и повторяем логин.
+      if (error.response?.status === 401)
+        handleSessionExpired();
       return Promise.reject(error);
     }
   );

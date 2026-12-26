@@ -58,6 +58,17 @@ export function formatMoneyInput(value?: number | string | null): string {
   return parsed === null ? '' : formatSum(parsed);
 }
 
+// Значение приходит из справочника валют в БД: передавать его в q-icon нельзя
+// (Quasar поддерживает префиксы img:/svguse: и может сделать внешний запрос).
+// Показываем только известные обозначения валют обычным текстом.
+const ALLOWED_CURRENCY_SYMBOLS = new Set([
+  '₽', '$', '€', '£', '¥', '₴', '₸', '₼', '₾', '₩', '₹', '₪', '₫', '₱', '฿', '₺', '₦', '₲', 'R$', 'CHF'
+]);
+
+export function safeCurrencySymbol(symbol?: string): string {
+  return symbol && ALLOWED_CURRENCY_SYMBOLS.has(symbol) ? symbol : '';
+}
+
 export function notifyValidationError(message = 'Проверьте заполнение полей формы'): void {
   Notify.create({
     color: 'negative',

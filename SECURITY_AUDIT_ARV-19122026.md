@@ -1,9 +1,9 @@
 # Аудит безопасности ARV-19122026
 
-Дата первичного аудита: 2026-12-19. Исправления: 2026-12-26. Ветка: `feature/ARV-19122026` (база — `main`, `a941a7c`).
+Дата первичного аудита: 2026-12-19. Исправления: 2026-12-26, 2026-12-27. Ветка: `feature/ARV-19122026` (база — `main`, `a941a7c`).
 Объект: бэкенд `ma-arving` и фронтенд `ma-portal/porta-arving`.
 
-Метод: ручной статический аудит исходников, конфигураций Spring/Keycloak/Docker и клиентского кода; поиск по паттернам (SQL, exception handling, доступ, токены, XSS, загрузка файлов); проверка зависимостей. Первичный аудит был read-only; затем по запросу пользователя исправлены 14 пунктов (отмечены «✅ исправлено»).
+Метод: ручной статический аудит исходников, конфигураций Spring/Keycloak/Docker и клиентского кода; поиск по паттернам (SQL, exception handling, доступ, токены, XSS, загрузка файлов); проверка зависимостей. Первичный аудит был read-only; затем по запросу пользователя исправлены 18 пунктов (отмечены «✅ исправлено»).
 
 ## Сводка
 
@@ -28,21 +28,21 @@
 | B-17 | Средняя | Бэк | Отрицательные суммы операций увеличивают баланс | ✅ исправлено |
 | B-18 | Средняя | Инфра | Устаревшие версии зависимостей без Dependency-Check | открыто |
 | B-19 | Низкая | Бэк | `updateTicket` не проверяет принадлежность тикета (латентный IDOR) | открыто |
-| B-20 | Низкая | Бэк | `importData` глотает исключения внутри `@Transactional` → частичный коммит | открыто |
+| B-20 | Низкая | Бэк | `importData` глотает исключения внутри `@Transactional` → частичный коммит | ✅ исправлено |
 | B-21 | Инфо | Бэк | `/api/public/info` на самом деле требует JWT (расхождение контракта) | открыто |
 | F-01 | Высокая* | Фронт | API/Keycloak по plaintext HTTP, токен уходит без TLS | открыто |
-| F-02 | Средняя | Фронт | Нет logout и обработки истечения сессии | открыто |
+| F-02 | Средняя | Фронт | Нет logout и обработки истечения сессии | ✅ исправлено |
 | F-03 | Средняя | Фронт | Интерцептор не обновляет токен, нет обработки 401 | ✅ исправлено |
 | F-04 | Средняя | Фронт | Нет route guards; `accountId` из URL | ✅ исправлено |
 | F-05 | Средняя | Фронт | IDOR через `debtId` в URL | ✅ исправлено |
 | F-06 | Средняя/Низкая | Фронт | CSV: нет проверки MIME/размера/содержимого | открыто |
 | F-07 | Низкая | Фронт | Сырые сообщения бэка в UI и технические детали в console | ✅ исправлено |
-| F-08 | Низкая | Фронт | Имя иконки из API передаётся в `q-icon` (`img:`/`svguse:`) | открыто |
+| F-08 | Низкая | Фронт | Имя иконки из API передаётся в `q-icon` (`img:`/`svguse:`) | ✅ исправлено |
 | F-09 | Низкая | Фронт | Нет CSP | открыто |
 | F-10 | Инфо | Фронт | `target="_blank"` без `rel="noopener noreferrer"` (неиспользуемый компонент) | открыто |
-| F-11 | Средняя | Фронт | Устаревшие axios/quasar/form-data с известными advisory | открыто |
+| F-11 | Средняя | Фронт | Устаревшие axios/quasar/form-data с известными advisory | ✅ исправлено |
 
-## Выполненные исправления (2026-12-26)
+## Выполненные исправления (2026-12-26, 2026-12-27)
 
 Исправлены только пункты из запроса пользователя; остальные находки оставлены открытыми и задокументированы ниже.
 
@@ -54,12 +54,16 @@
 - **B-08** — `HandlerException`: полное логирование через SLF4J со стеком вместо `printStackTrace()`, наружу только стабильные сообщения; `ImportController` логирует `IOException` и возвращает фиксированное сообщение.
 - **B-13** — `SearchUtils.likeText` экранирует `\`, `%`, `_`; в `OperationRepository` добавлено `escape '\\'` для LIKE-запросов.
 - **B-16** — `AccountRepository.addSum`: атомарный `@Modifying @Query` с проверкой `accountCreator`; `AccountService.addSum` делегирует в него.
+- **B-20** — `ImportDataService.importData`: исключение логируется и пробрасывается как `ProcessException` наружу из `@Transactional` (полный rollback вместо частичного коммита); добавлены тесты успеха и отката (`ImportDataServiceTest`).
+- **F-02** — `keycloak.js`: кнопка выхода в `WorkspaceLayout.vue` (`keycloak.logout()`), callbacks `onTokenExpired`/`onAuthLogout`/`onAuthRefreshError`, синхронизация выхода между вкладками через `BroadcastChannel`, очистка всех Pinia-сторов (`resetAllStores`) при выходе и 401 (`handleSessionExpired` в `axios.js`).
 - **F-03** — `keycloak.js`: экспорт `getKeycloak`, `isAuthenticated`, `refreshToken` с одним in-flight promise; `axios.js` обновляет токен в request-интерцепторе и обрабатывает 401.
 - **F-04** — `router/index.ts`: `beforeEach` для `/workspace/` проверяет аутентификацию и принадлежность `accountId` из URL списку доступных счетов.
 - **F-05** — `debtStore.ts`: проверка принадлежности долга текущему счёту при загрузке по `debtId` и в мутациях; при чужом долге показывается уведомление и данные не отображаются.
 - **F-07** — `ErrorHandler.ts` и `importStore.ts`: только whitelist-сообщения; `keycloak.js` не логирует полный объект ошибки OIDC.
+- **F-08** — `DashboardPage.vue`: символ валюты из API больше не передаётся в `q-icon`; `safeCurrencySymbol()` в `formatters.ts` пропускает только whitelist обозначений и выводит их текстом.
+- **F-11** — обновлены `axios` до 1.23.0, `quasar` до 2.27.0 (CVE-2026-73647 закрыт), `form-data` до 4.0.7, `esbuild` до 0.25.12 (GHSA-67mh-4wv8-2f99 закрыт), `@quasar/app-vite` до 1.11.0; в `resolutions` зафиксированы Node 18-совместимые `@quasar/vite-plugin@1.9.0` и `sass@1.97.0`. Осталась низкая advisory в `quasar <=2.32.1` (DOM Clobbering в `openURL` для SafariViewController), патч `>=2.32.2` требует Node >=22 — при переходе на Node 22 нужно обновить quasar.
 
-Проверки после исправлений: `mvn -f ma-arving/pom.xml -DskipTests package` — успешно; `mvn -f ma-arving/pom.xml test` — 24 теста, 0 ошибок; `npm run lint` и `npm run build` в `ma-portal/porta-arving` — успешно.
+Проверки после исправлений: `mvn -f ma-arving/pom.xml -DskipTests package` — успешно; `mvn -f ma-arving/pom.xml test` — 26 тестов, 0 ошибок; `npm run lint`, `npm run build` и smoke-запуск `npm run dev` (HTTP 200, 0 ошибок eslint/vue-tsc) в `ma-portal/porta-arving` — успешно; `yarn audit` по целевым пакетам: advisory `axios`, `form-data`, `esbuild` и CVE-2026-73647 (`quasar`) закрыты.
 
 ## Детали (бэкенд)
 

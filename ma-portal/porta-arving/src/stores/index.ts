@@ -1,6 +1,9 @@
 import { store } from 'quasar/wrappers'
-import { createPinia } from 'pinia'
+import { createPinia, Store } from 'pinia'
 import { Router } from 'vue-router';
+
+// Список созданных сторов нужен для полной очистки состояния при выходе из сессии.
+const createdStores = new Set<Store>();
 
 /*
  * When adding new properties to stores, you should also
@@ -25,8 +28,14 @@ declare module 'pinia' {
 export default store((/* { ssrContext } */) => {
   const pinia = createPinia()
 
-  // You can add Pinia plugins here
-  // pinia.use(SomePiniaPlugin)
+  pinia.use(({store: currentStore}) => {
+    createdStores.add(currentStore)
+  })
 
   return pinia
 })
+
+// При выходе или истечении сессии данные предыдущего пользователя не должны оставаться в памяти.
+export function resetAllStores(): void {
+  createdStores.forEach((currentStore) => currentStore.$reset())
+}
