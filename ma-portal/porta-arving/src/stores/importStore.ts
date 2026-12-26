@@ -45,10 +45,14 @@ export const useImportStore = defineStore('importData', {
               icon: 'done'
             });
           } else {
+            // errorText от бэка показываем только из whitelist — остальное может содержать детали файла.
+            const safeMessages = ['Отсутствует файл', 'Ошибка чтения файла', 'Ошибка парсинга файла'];
             Notify.create({
               color: 'negative',
               position: 'top',
-              message: this.prepareModel.errorText,
+              message: safeMessages.includes(this.prepareModel.errorText)
+                ? this.prepareModel.errorText
+                : 'Ошибка обработки файла',
               icon: 'report_problem'
             });
           }

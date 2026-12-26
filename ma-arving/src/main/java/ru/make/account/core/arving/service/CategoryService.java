@@ -54,7 +54,8 @@ public class CategoryService {
                 .map(categoryMapper::toDto)
                 .collect(Collectors.toList());
         for (CategoryDto upCategory : upCategories) {
-            var subCategories = categoryRepository.findByParentAndFlagActivityTrueOrderByName(upCategory.getId())
+            var subCategories = categoryRepository
+                    .findByAccountIdAndParentAndFlagActivityTrueOrderByName(request, upCategory.getId())
                     .stream()
                     .map(categoryMapper::toDto)
                     .collect(Collectors.toList());
@@ -72,7 +73,8 @@ public class CategoryService {
                 .filter(relevantPredicate(showRelevantCategory))
                 .collect(Collectors.toList());
         for (CategoryDto upCategory : upCategories) {
-            var subCategories = categoryRepository.findByParentAndFlagActivityTrueOrderByName(upCategory.getId())
+            var subCategories = categoryRepository
+                    .findByAccountIdAndParentAndFlagActivityTrueOrderByName(accountId, upCategory.getId())
                     .stream()
                     .map(categoryMapper::toDto)
                     .filter(relevantPredicate(showRelevantCategory))
@@ -111,31 +113,54 @@ public class CategoryService {
     @Transactional
     public Long saveCategory(CategoryDto request) {
         log.info("сохранение категории");
-        Category category = new Category();
+        Category category;
+        Long accountId;
         if (nonNull(request.getId())) {
             category = categoryRepository
                     .findById(request.getId())
                     .orElseThrow(() -> new ProcessException("Категория не найдена"));
-            accountService.checkAccessToAccount(category.getAccountId());
+            accountId = category.getAccountId();
+            accountService.checkAccessToAccount(accountId);
             if (!category.getFlagActivity())
                 throw new ProcessException("Категория \"" + category.getName() + "\" уже удалена");
+            if (nonNull(request.getAccountId()) && !accountId.equals(request.getAccountId()))
+                throw new ProcessException("Нельзя изменить счёт категории");
         } else {
+            if (isNull(request.getAccountId()))
+                throw new ProcessException("Счёт категории не указан");
+            accountId = request.getAccountId();
+            // При создании доступ тоже должен проверяться: accountId пришёл из тела запроса.
+            accountService.checkAccessToAccount(accountId);
+            category = new Category();
             category.setFlagActivity(Boolean.TRUE);
             category.setRelevant(Boolean.TRUE);
         }
 
+        checkParent(request.getParent(), accountId, request.getId());
+
         category.setName(request.getName());
-        category.setAccountId(request.getAccountId());
+        // accountId берём из найденной сущности: клиент не может переместить категорию в чужой счёт.
+        category.setAccountId(accountId);
         category.setParent(request.getParent());
         category.setStuffFlag(nonNull(request.getStuffFlag())
                 ? request.getStuffFlag()
                 : Boolean.FALSE);
-        category.setName(request.getName());
         if (Objects.nonNull(request.getRelevant()))
             category.setRelevant(request.getRelevant());
         var response = categoryRepository.save(category);
 
         return response.getId();
+    }
+
+    private void checkParent(Long parentId, Long accountId, Long categoryId) {
+        if (isNull(parentId))
+            return;
+        if (parentId.equals(categoryId))
+            throw new ProcessException("Категория не может быть родителем самой себе");
+        var parent = categoryRepository.findById(parentId)
+                .orElseThrow(() -> new ProcessException("Родительская категория не найдена"));
+        if (!accountId.equals(parent.getAccountId()))
+            throw new ProcessException("Родительская категория не принадлежит счёту");
     }
 
     /**

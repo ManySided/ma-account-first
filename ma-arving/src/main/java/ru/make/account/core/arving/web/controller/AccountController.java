@@ -32,7 +32,7 @@ public class AccountController {
     }
 
     @PutMapping
-    public ResponseEntity<?> updateAccount(@RequestBody AccountDto request) {
+    public ResponseEntity<?> updateAccount(@RequestBody @Valid AccountDto request) {
         return ResponseEntity.ok(accountService.updateAccount(request));
     }
 

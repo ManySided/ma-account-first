@@ -23,7 +23,7 @@ public class TicketController {
     }
 
     @PostMapping("/filter")
-    public ResponseEntity<?> getTicketsByFilter(@RequestBody TicketFilterDto request) {
+    public ResponseEntity<?> getTicketsByFilter(@RequestBody @Valid TicketFilterDto request) {
         return ResponseEntity.ok(ticketService.getTicketsGroupByDay(request));
     }
 
@@ -34,7 +34,7 @@ public class TicketController {
     }
 
     @PutMapping("/operation")
-    public ResponseEntity<?> updateOperation(@RequestBody OperationDto request) {
+    public ResponseEntity<?> updateOperation(@RequestBody @Valid OperationDto request) {
         return ResponseEntity.ok(ticketService.updateOperationOfTicket(request));
     }
 }

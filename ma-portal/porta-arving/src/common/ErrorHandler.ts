@@ -6,15 +6,22 @@ type ErrorBack = {
   errors?: string[];
 };
 
-// Бэкенд возвращает либо {error}, либо {errors: [...]}; сырые axios-сообщения пользователю не показываем.
+// Наружу отдаём только фиксированные сообщения. Всё остальное (ID, пути, стек)
+// должно оставаться в логах бэкенда.
+const SAFE_ERRORS = [
+  'Ошибка выполнения операции',
+  'Непредвиденная ошибка',
+  'Ошибка чтения файла'
+];
+
 export function handleError(errorData: AxiosError): void {
   let errorMsg = 'Ошибка выполнения операции';
   const data = errorData?.response?.data as ErrorBack | undefined;
 
-  if (data?.error)
-    errorMsg = 'Ошибка: ' + data.error;
+  if (data?.error && SAFE_ERRORS.includes(data.error))
+    errorMsg = data.error;
   else if (data?.errors?.length)
-    errorMsg = 'Ошибка: ' + data.errors.join('; ');
+    errorMsg = 'Проверьте заполнение полей формы';
 
   Notify.create({
     color: 'negative',

@@ -7,6 +7,8 @@ import {
 } from 'vue-router';
 
 import routes from './routes';
+import {isAuthenticated} from 'boot/keycloak';
+import {useAccountStore} from 'stores/accountStore';
 
 /*
  * If not building with SSR mode, you can
@@ -30,6 +32,26 @@ export default route(function (/* { store, ssrContext } */) {
     // quasar.conf.js -> build -> vueRouterMode
     // quasar.conf.js -> build -> publicPath
     history: createHistory(process.env.VUE_ROUTER_BASE),
+  });
+
+  // Скрытие кнопок — не граница безопасности: счёт из URL проверяем по списку,
+  // который вернул бэкенд. Основная проверка владельца остаётся на сервере.
+  Router.beforeEach(async (to) => {
+    if (!to.fullPath.startsWith('/workspace/'))
+      return true;
+    if (!isAuthenticated())
+      return {name: 'dashboard'};
+
+    const accountId = Number(to.params.accountId);
+    if (!Number.isInteger(accountId) || accountId <= 0)
+      return {name: 'dashboard'};
+
+    const accountStore = useAccountStore();
+    if (!accountStore.getAccounts.length)
+      await accountStore.loadAccounts();
+    if (!accountStore.getAccounts.some((item) => item.id === accountId))
+      return {name: 'dashboard'};
+    return true;
   });
 
   return Router;

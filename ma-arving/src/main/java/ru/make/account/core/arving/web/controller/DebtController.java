@@ -1,5 +1,6 @@
 package ru.make.account.core.arving.web.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.ResponseEntity;
@@ -31,12 +32,12 @@ public class DebtController {
     }
 
     @PostMapping
-    public ResponseEntity<Long> createDebt(@RequestBody DebtDto request) {
+    public ResponseEntity<Long> createDebt(@RequestBody @Valid DebtDto request) {
         return ResponseEntity.ok(debtService.createDebt(request));
     }
 
     @PostMapping("/close")
-    public ResponseEntity<?> closeDebt(@RequestBody IdRequestDto request) {
+    public ResponseEntity<?> closeDebt(@RequestBody @Valid IdRequestDto request) {
         debtService.closeDebt(DebtDto.builder()
                 .id(request.getId())
                 .build());
@@ -50,7 +51,7 @@ public class DebtController {
     }
 
     @PostMapping("/operation")
-    public ResponseEntity<?> addDebtOperation(@RequestBody DebtOperationCreateRequestDto request) {
+    public ResponseEntity<?> addDebtOperation(@RequestBody @Valid DebtOperationCreateRequestDto request) {
         debtService.addDebtOperation(DebtOperationDto.builder()
                 .debtId(request.getDebtId())
                 .ticket(TicketDto.builder()

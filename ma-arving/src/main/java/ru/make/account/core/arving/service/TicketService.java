@@ -16,6 +16,7 @@ import ru.make.account.core.arving.model.Ticket_;
 import ru.make.account.core.arving.repository.TicketRepository;
 import ru.make.account.core.arving.security.SecurityHandler;
 import ru.make.account.core.arving.util.CollUtils;
+import ru.make.account.core.arving.web.dto.category.CategoryDto;
 import ru.make.account.core.arving.web.dto.operation.OperationDto;
 import ru.make.account.core.arving.web.dto.operation.OperationTagDto;
 import ru.make.account.core.arving.web.dto.ticket.TicketDto;
@@ -43,6 +44,7 @@ public class TicketService {
     private final OperationService operationService;
     private final AccountService accountService;
     private final OperationTagService operationTagService;
+    private final CategoryService categoryService;
 
     private final SecurityHandler securityHandler;
 
@@ -60,10 +62,14 @@ public class TicketService {
         tagProcessing(CollUtils.collectAll(operations, OperationDto::getTags), ticket.getAccountId());
         log.info("создание операций в количестве [{}]", operations.size());
         for (OperationDto operation : operations) {
+            checkOperationSum(operation.getSum());
+            checkCategory(operation.getCategory(), ticket.getAccountId());
             ticketSum = ticketSum.add(operation.getSum());
+            // id из тела означал бы merge чужой операции — новые операции создаём без id.
+            operation.setId(null);
             operation.setTicketId(ticket.getId());
             if (CollectionUtils.isNotEmpty(operation.getTags()))
-                operation.getTags().forEach(tag -> tag.setAccountId(request.getAccountId()));
+                operation.getTags().forEach(tag -> tag.setAccountId(ticket.getAccountId()));
             operationService.saveOperation(operation);
         }
 
@@ -109,6 +115,12 @@ public class TicketService {
         var ticket = getTicket(ticketId);
         checkAccess(ticket.getAccountId());
 
+        checkOperationSum(request.getSum());
+        checkCategory(request.getCategory(), ticket.getAccountId());
+        tagProcessing(request.getTags(), ticket.getAccountId());
+        if (CollectionUtils.isNotEmpty(request.getTags()))
+            request.getTags().forEach(tag -> tag.setAccountId(ticket.getAccountId()));
+
         operationService.deleteOperation(request.getId());
         log.info("старая операция [{}] удалена", request.getId());
         log.info("откат суммы по операции [{}]", request.getId());
@@ -123,7 +135,8 @@ public class TicketService {
         operation.setComment(request.getComment());
         operation.setCategory(request.getCategory());
         operation.setPurchaseId(request.getPurchaseId());
-        operation.setTicketId(request.getTicketId());
+        // Направление и счёт берём из найденного чека, а не из тела запроса.
+        operation.setTicketId(ticket.getId());
         operation.setIsActive(Boolean.TRUE);
         operation.setTags(request.getTags());
         var createdOperationId = operationService.saveOperation(operation);
@@ -179,6 +192,7 @@ public class TicketService {
     private void changeCurrentSum(Long accountId,
                                   TicketDirectionEnum direction,
                                   BigDecimal sum) {
+        checkOperationSum(sum);
         log.info("обновление суммы счёта");
         BigDecimal finalAmount;
         switch (direction) {
@@ -311,12 +325,36 @@ public class TicketService {
         checkAccess(ticket.getAccountId());
     }
 
+    private void checkOperationSum(BigDecimal sum) {
+        if (Objects.isNull(sum) || sum.signum() < 0)
+            throw new ProcessException("Сумма операции не может быть отрицательной");
+    }
+
+    private void checkCategory(CategoryDto category, Long accountId) {
+        // Операция без категории допустима (некаталогизированные траты в отчётах).
+        if (Objects.isNull(category) || Objects.isNull(category.getId()))
+            return;
+        var saved = categoryService.getCategoryById(category.getId());
+        if (!accountId.equals(saved.getAccountId()))
+            throw new ProcessException("Категория не принадлежит счёту");
+    }
+
     /**
      * Обработка тегов
      */
     private void tagProcessing(List<OperationTagDto> tagList, Long accountId) {
         if (CollectionUtils.isEmpty(tagList))
             return;
+        if (tagList.stream().anyMatch(tag -> Objects.isNull(tag.getName())))
+            throw new ProcessException("Название тега не указано");
+        // id тега из тела не даёт права связывать чужую запись с текущим счётом.
+        for (OperationTagDto tag : tagList) {
+            if (Objects.nonNull(tag.getId())) {
+                var saved = operationTagService.getTagById(tag.getId());
+                if (!accountId.equals(saved.getAccountId()))
+                    throw new ProcessException("Тег не принадлежит счёту");
+            }
+        }
         // подготовка тегов операций
         var tagMap = tagList.stream()
                 .collect(Collectors.groupingBy(OperationTagDto::getName));

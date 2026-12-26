@@ -85,17 +85,11 @@ public class AccountService {
 
     @Transactional
     public void addSum(Long accountId, BigDecimal sum) {
-        log.info("> обновление суммы счёта [{}]; добавление суммы  [{}]", accountId, sum);
-        var account = accountRepository.findById(accountId)
-                .orElseThrow(() -> new ProcessException("Счёт не найден"));
-        if (account.getAccountCreator().equals(securityHandler.getUserId())) {
-            var currentSum = account.getCurrentSum();
-            log.info("> текущая сумма [{}]", currentSum);
-            var newSum = currentSum.add(sum);
-            account.setCurrentSum(newSum);
-            log.info("> текущая сумма счёта [{}] обновлена до суммы [{}]", accountId, newSum);
-            accountRepository.save(account);
-        } else throw new ProcessException("Счёт не принадлежит пользователю");
+        log.info("> обновление суммы счёта [{}]; добавление суммы [{}]", accountId, sum);
+        // UPDATE ... current_sum = current_sum + delta атомарен и дополнительно проверяет владельца.
+        var updated = accountRepository.addSum(accountId, sum, securityHandler.getUserId());
+        if (updated == 0)
+            throw new ProcessException("Счёт не найден или не принадлежит пользователю");
     }
 
     public AccountDto toDto(Account account) {

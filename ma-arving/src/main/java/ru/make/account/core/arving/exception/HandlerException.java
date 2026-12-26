@@ -7,7 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.context.request.WebRequest;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -26,24 +25,28 @@ public class HandlerException /*extends ResponseEntityExceptionHandler*/ {
         Map<String, List<String>> result = new HashMap<>();
         result.put("errors", errors);
 
+        // Ошибки валидации должны попадать в логи: иначе остаётся только сообщение клиенту.
+        log.warn("Ошибка валидации запроса {} {}: {}", request.getMethod(), request.getRequestURI(), errors);
         return new ResponseEntity<>(result, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler({ProcessException.class})
-    public ResponseEntity<?> handleProcessException(ProcessException exception) {
-        log.error("Ошибка выполнения: {}. {}", exception.getClass().getName(), exception.getMessage());
+    public ResponseEntity<?> handleProcessException(ProcessException exception, HttpServletRequest request) {
+        // Детали (идентификаторы, названия) остаются только в логах — наружу отдаём стабильный текст.
+        log.error("Ошибка выполнения запроса {} {}: {}",
+                request.getMethod(), request.getRequestURI(), exception.getClass().getName(), exception);
         return new ResponseEntity<>(
                 Map.of("timestamp", LocalDateTime.now(),
-                        "error", exception.getMessage()),
+                        "error", "Ошибка выполнения операции"),
                 HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler({RuntimeException.class})
     public ResponseEntity<?> handleAllUncaughtException(RuntimeException exception,
-                                                        WebRequest request) {
-        log.error("Ошибка выполнения: {}", exception.getClass().getName());
-        log.error("Ошибка: {}", exception.getMessage());
-        exception.printStackTrace();
+                                                        HttpServletRequest request) {
+        // Один вызов SLF4J со стеком: printStackTrace() писал бы в stderr вне настроенных appender-ов.
+        log.error("Непредвиденная ошибка при обработке запроса {} {}: {}",
+                request.getMethod(), request.getRequestURI(), exception.getClass().getName(), exception);
         return new ResponseEntity<>(
                 Map.of("timestamp", LocalDateTime.now(),
                         "error", "Непредвиденная ошибка"),

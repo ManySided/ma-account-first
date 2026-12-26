@@ -1,7 +1,9 @@
 import {defineStore} from 'pinia';
 import {api} from 'boot/axios';
+import {Notify} from 'quasar';
 import {handleError} from 'src/common/ErrorHandler';
 import {createEmptyDebt, Debt} from 'src/model/dto/DebtDto';
+import {useStuffStore} from 'stores/stuffStore';
 
 export const useDebtStore = defineStore('debt', {
   state: () => ({
@@ -19,6 +21,26 @@ export const useDebtStore = defineStore('debt', {
   },
 
   actions: {
+    // defense-in-depth: долг из URL или списка должен принадлежать текущему счёту.
+    // Основная проверка владельца выполняется на бэкенде.
+    isDebtFromCurrentAccount(debtId?: number): boolean {
+      const accountId = useStuffStore().getAccountId;
+      if (!debtId || !accountId)
+        return false;
+      const known = this.debts.find((item: Debt) => item.id === debtId)
+        || (this.currentDebt.id === debtId ? this.currentDebt : undefined);
+      return Boolean(known && known.accountId === accountId);
+    },
+
+    notifyForeignDebt(): void {
+      Notify.create({
+        color: 'negative',
+        position: 'top',
+        message: 'Долг не принадлежит текущему счёту',
+        icon: 'report_problem'
+      });
+    },
+
     actionInitDebt(debtId?: number): Promise<void> {
       if (!debtId) {
         this.currentDebt = createEmptyDebt();
@@ -26,7 +48,13 @@ export const useDebtStore = defineStore('debt', {
       }
       return api.get('/api/service/debt', {params: {id: debtId}})
         .then((response) => {
-          this.currentDebt = response.data;
+          const debt = response.data as Debt;
+          if (debt.accountId !== useStuffStore().getAccountId) {
+            this.currentDebt = createEmptyDebt();
+            this.notifyForeignDebt();
+            return;
+          }
+          this.currentDebt = debt;
         })
         .catch(handleError);
     },
@@ -41,6 +69,10 @@ export const useDebtStore = defineStore('debt', {
     },
 
     actionAddDebtOperation(debtId: number, date: string, sum: number, callback?: () => void): Promise<void> {
+      if (!this.isDebtFromCurrentAccount(debtId)) {
+        this.notifyForeignDebt();
+        return Promise.resolve();
+      }
       return api.post('/api/service/debt/operation', {debtId, date, sum})
         .then(() => {
           if (callback) callback();
@@ -49,6 +81,10 @@ export const useDebtStore = defineStore('debt', {
     },
 
     actionUpdateDebt(debtId: number): Promise<void> {
+      if (!this.isDebtFromCurrentAccount(debtId)) {
+        this.notifyForeignDebt();
+        return Promise.resolve();
+      }
       return api.get('/api/service/debt', {params: {id: debtId}})
         .then((response) => {
           this.debts.forEach((item: Debt): void => {
@@ -66,6 +102,10 @@ export const useDebtStore = defineStore('debt', {
     actionCloseDebt(debtId: number | undefined, callback?: () => void): Promise<void> {
       if (!debtId)
         return Promise.resolve();
+      if (!this.isDebtFromCurrentAccount(debtId)) {
+        this.notifyForeignDebt();
+        return Promise.resolve();
+      }
       return api.post('/api/service/debt/close', {id: debtId})
         .then(() => {
           if (callback) callback();
@@ -76,6 +116,10 @@ export const useDebtStore = defineStore('debt', {
     actionDeleteDebt(debtId: number | undefined, callback?: () => void): Promise<void> {
       if (!debtId)
         return Promise.resolve();
+      if (!this.isDebtFromCurrentAccount(debtId)) {
+        this.notifyForeignDebt();
+        return Promise.resolve();
+      }
       return api.delete('/api/service/debt', {params: {id: debtId}})
         .then(() => {
           if (callback) callback();

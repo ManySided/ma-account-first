@@ -14,12 +14,13 @@ public interface OperationRepository extends JpaRepository<Operation, Long> {
 
     List<Operation> findByTicketIdInAndIsActiveTrue(List<Long> ticketIds);
 
-    @Query("select o from Operation o where o.isActive=true and o.ticketId=:ticketId and upper(o.name) like :likeName")
+    @Query("select o from Operation o where o.isActive=true and o.ticketId=:ticketId " +
+            "and upper(o.name) like :likeName escape '\\'")
     List<Operation> findLikeText(Long ticketId, String likeName);
 
     @Query("select o.name from Operation o, Ticket t where o.ticketId=t.id " +
             "and o.isActive=true " +
-            "and upper(o.name) like :likeName " +
+            "and upper(o.name) like :likeName escape '\\' " +
             "and t.accountId=:accountId " +
             "group by o.name ")
     List<String> findOperationGroups(Long accountId, String likeName);

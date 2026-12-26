@@ -1,5 +1,6 @@
 package ru.make.account.core.arving.web.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.ResponseEntity;
@@ -31,7 +32,7 @@ public class CategoryController {
     }
 
     @PostMapping
-    public ResponseEntity<?> saveCategory(@RequestBody CategoryDto request) {
+    public ResponseEntity<?> saveCategory(@RequestBody @Valid CategoryDto request) {
         return ResponseEntity.ok(categoryService.saveCategory(request));
     }
 

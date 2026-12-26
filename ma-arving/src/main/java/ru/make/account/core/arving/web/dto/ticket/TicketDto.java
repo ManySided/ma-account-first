@@ -1,5 +1,6 @@
 package ru.make.account.core.arving.web.dto.ticket;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -30,6 +31,7 @@ public class TicketDto {
     private BigDecimal discount;
     @NotNull(message = "Поле 'Операции чека' должно быть заполнен")
     @NotEmpty(message = "Поле 'Операции чека' должно быть заполнен")
+    @Valid
     private List<OperationDto> operations;
 
     private BigDecimal totalSum;
